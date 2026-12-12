@@ -1,0 +1,6 @@
+{
+  "name": "FloodGuard",
+  "description": "ESP32 early flood warning Android companion — dual-zone Roof and Land water-level monitoring, offline Bluetooth telemetry, and spoken TTS alerts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

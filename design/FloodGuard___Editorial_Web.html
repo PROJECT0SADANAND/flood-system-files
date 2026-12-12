@@ -1,0 +1,2383 @@
+<!DOCTYPE html><html lang="en" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FloodGuard — Early Flood Warning for Android</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'brand-blue': '#2563EB',
+            'on-brand-blue': '#FFFFFF',
+            'light-paper': '#FAF8F4',
+            'light-paper-2': '#F1EDE4',
+            'light-card': '#FFFFFF',
+            'light-ink': '#1C1B19',
+            'light-muted': '#5C5852',
+            'light-border': '#E2DDD3',
+            'dark-paper': '#121316',
+            'dark-paper-2': '#1A1C21',
+            'dark-card': '#1E2026',
+            'dark-ink': '#F4F1EA',
+            'dark-muted': '#A6A29A',
+            'dark-border': '#2D3039',
+            'charcoal': '#16181D',
+            'charcoal-2': '#1F2229',
+            'sky-accent': '#60A5FA',
+            'safe': '#006C4A',
+            'safe-bright': '#34D399',
+            'safe-tint': '#D1FAE5',
+            'on-safe-tint': '#064E3B',
+            'watch': '#B45309',
+            'watch-tint': '#FEF3C7',
+            'on-watch-tint': '#78350F',
+            'danger': '#C00815',
+            'danger-tint': '#FEE2E2',
+            'on-danger-tint': '#7F1D1D',
+          },
+          fontFamily: {
+            'sans': ['Inter', 'sans-serif'],
+            'serif': ['Spectral', 'serif'],
+            'display': ['"Space Grotesk"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace'],
+          },
+          fontSize: {
+            'hero': ['56px', { lineHeight: '1.06', letterSpacing: '-0.03em', fontWeight: '600' }],
+            'hero-mobile': ['36px', { lineHeight: '1.1', letterSpacing: '-0.025em', fontWeight: '600' }],
+            'section': ['40px', { lineHeight: '1.12', letterSpacing: '-0.025em', fontWeight: '600' }],
+            'section-mobile': ['28px', { lineHeight: '1.18', letterSpacing: '-0.02em', fontWeight: '600' }],
+            'title-lg': ['20px', { lineHeight: '1.3', fontWeight: '600' }],
+            'title-md': ['16px', { lineHeight: '1.35', fontWeight: '600' }],
+            'body-lg': ['17px', { lineHeight: '1.6', fontWeight: '400' }],
+            'body-md': ['15px', { lineHeight: '1.6', fontWeight: '400' }],
+            'body-sm': ['13px', { lineHeight: '1.5', fontWeight: '400' }],
+            'label-md': ['13px', { lineHeight: '1.2', fontWeight: '600' }],
+            'micro': ['12px', { lineHeight: '1.3', letterSpacing: '0.06em', fontWeight: '600' }],
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Spectral:ital,wght@0,500;1,400;1,500&amp;family=Space+Grotesk:wght@600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-rounded {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    /* Arrow swap animation inspired by Torahish */
+    .btn-swap .arrow {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      transition: transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn-swap .arrow-in { transform: translate(-150%, 150%); }
+    .btn-swap:hover .arrow-out { transform: translate(150%, -150%); }
+    .btn-swap:hover .arrow-in { transform: translate(0, 0); }
+
+    @keyframes tzRise {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes tzFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    @keyframes tzWave {
+      0%, 100% { height: 22%; }
+      50% { height: 100%; }
+    }
+    @keyframes phoneFloatLeft {
+      0%, 100% { transform: translateY(16px) rotate(-6deg); }
+      50% { transform: translateY(4px) rotate(-4.2deg); }
+    }
+    @keyframes phoneFloatCenter {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-9px); }
+    }
+    @keyframes phoneFloatRight {
+      0%, 100% { transform: translateY(24px) rotate(6deg); }
+      50% { transform: translateY(10px) rotate(4.2deg); }
+    }
+    @keyframes beaconPing {
+      0% { transform: scale(1); opacity: 0.75; }
+      75%, 100% { transform: scale(2.4); opacity: 0; }
+    }
+    @keyframes stageGlowPulse {
+      0%, 100% { opacity: 0.45; transform: scale(0.96); }
+      50% { opacity: 0.8; transform: scale(1.04); }
+    }
+    @keyframes tzMarquee {
+      to { transform: translateX(-50%); }
+    }
+    .hero-rise { animation: tzRise 850ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+    .hero-rise-2 { animation: tzRise 850ms cubic-bezier(0.2, 0.7, 0.2, 1) 100ms both; }
+    .hero-rise-3 { animation: tzRise 850ms cubic-bezier(0.2, 0.7, 0.2, 1) 200ms both; }
+    .hero-rise-4 { animation: tzRise 950ms cubic-bezier(0.2, 0.7, 0.2, 1) 300ms both; }
+    .phone-float-left { animation: phoneFloatLeft 7s ease-in-out infinite; }
+    .phone-float-center { animation: phoneFloatCenter 6s ease-in-out -1s infinite; }
+    .phone-float-right { animation: phoneFloatRight 7.5s ease-in-out -2.5s infinite; }
+    .beacon-ring { animation: beaconPing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
+    .stage-glow { animation: stageGlowPulse 5s ease-in-out infinite; }
+    .hero-trio-parallax {
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .phone-float-left, .phone-float-center, .phone-float-right, .beacon-ring, .stage-glow,
+      .note-float, .note-float-2, .note-float-3, .note-float-4 { animation: none !important; }
+    }
+    .note-float { animation: tzFloat 6.5s ease-in-out infinite; }
+    .note-float-2 { animation: tzFloat 6.5s ease-in-out -2.2s infinite; }
+    .note-float-3 { animation: tzFloat 6.5s ease-in-out -4.1s infinite; }
+    .note-float-4 { animation: tzFloat 6.5s ease-in-out -1.4s infinite; }
+    .sound-wave i {
+      display: block;
+      width: 3px;
+      border-radius: 9999px;
+      background-color: #2563EB;
+      animation: tzWave 1.2s ease-in-out infinite;
+    }
+    .ribbon-track {
+      display: flex;
+      width: max-content;
+      animation: tzMarquee 60s linear infinite;
+    }
+    .ribbon-track:hover { animation-play-state: paused; }
+    .shape-grid {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .shape-grid-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: block;
+      transform-origin: 0 0;
+    }
+    /* GridMotion React Bits CSS */
+    .grid-motion {
+      position: relative;
+      isolation: isolate;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    .grid-motion__plane {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      opacity: 0;
+    }
+    .grid-motion__row {
+      position: absolute;
+      left: 0;
+      display: flex;
+      gap: var(--gm-gap);
+      will-change: transform;
+    }
+    .grid-motion__tile {
+      position: relative;
+      display: flex;
+      flex: none;
+      align-items: center;
+      justify-content: center;
+      width: var(--gm-tile-w);
+      height: var(--gm-tile-h);
+      overflow: hidden;
+      border-radius: var(--gm-radius);
+      background: var(--gm-tile);
+      color: var(--gm-text);
+      font-size: var(--gm-font);
+      line-height: 1.25;
+      text-align: center;
+      opacity: calc(1 - var(--gm-dim) * (1 - var(--spot, 0)));
+    }
+    .grid-motion__tile::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset 0 0 0 1px var(--gm-border);
+      pointer-events: none;
+    }
+    .grid-motion__text {
+      padding: 0 1em;
+      font-weight: 600;
+    }
+    /* Hero QR Pop */
+    .qr-chip-pop { position: relative; }
+    .qr-pop {
+      opacity: 0;
+      visibility: hidden;
+      transform: translate(-50%, 8px);
+      transition: opacity 200ms ease, transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1), visibility 200ms;
+    }
+    .qr-chip-pop:hover .qr-pop,
+    .qr-chip-pop:focus-within .qr-pop,
+    .qr-chip-pop.is-open .qr-pop {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, 0);
+    }
+    /* ScrollExpand React Bits CSS */
+    .scroll-expand {
+      position: relative;
+      width: 100%;
+    }
+    .scroll-expand__track {
+      position: relative;
+      width: 100%;
+    }
+    .scroll-expand__stage {
+      position: sticky;
+      top: 0;
+      width: 100%;
+      overflow: hidden;
+      --se-title-size: 4rem;
+    }
+    .scroll-expand__frame {
+      position: absolute;
+      inset: 0;
+      clip-path: inset(14% 18% 14% 18% round 24px);
+      will-change: clip-path;
+    }
+    .scroll-expand__media {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      will-change: transform;
+      transform-origin: center;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .scroll-expand__scrim {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0.16) 45%, rgba(0, 0, 0, 0.42));
+      opacity: 0;
+    }
+    .scroll-expand__overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6%;
+      opacity: 0;
+      will-change: opacity, transform;
+    }
+    .scroll-expand__title {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+      padding: 0 6%;
+      text-align: center;
+      font-family: "Space Grotesk", sans-serif;
+      font-size: var(--se-title-size);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      color: #fff;
+      text-shadow: 0 2px 24px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+      will-change: opacity, transform;
+    }
+    /* Dynamic Scroll Reveal */
+    .reveal-on-scroll {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1), transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal-on-scroll.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    /* Global Hover & Click Micro-Animations */
+    button, a[href], summary {
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease, border-color 200ms ease, box-shadow 220ms ease, color 180ms ease, opacity 180ms ease;
+    }
+    button:active, a[href]:active, summary:active {
+      transform: scale(0.97);
+    }
+    article, details, .lang-step-card {
+      transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease, border-color 240ms ease, background-color 240ms ease;
+    }
+    article:hover, details:hover, .lang-step-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.14);
+    }
+    .lang-step-card:active {
+      transform: scale(0.985);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button, a[href], summary, article, details, .lang-step-card { transition: none !important; }
+      button:active, a[href]:active, summary:active, article:hover, details:hover, .lang-step-card:hover { transform: none !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .reveal-on-scroll {
+        opacity: 1;
+        transform: none;
+        transition: none;
+      }
+    }
+    /* ScrollVelocity React Bits CSS */
+    .sv-parallax {
+      position: relative;
+      overflow: hidden;
+    }
+    .sv-scroller {
+      display: flex;
+      white-space: nowrap;
+      text-align: center;
+      font-family: "Space Grotesk", sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      will-change: transform;
+    }
+    .sv-scroller span {
+      flex-shrink: 0;
+    }
+    .sv-outline {
+      -webkit-text-fill-color: transparent;
+      -webkit-text-stroke: max(1px, 0.028em) currentColor;
+    }
+  </style>
+</head>
+<body class="bg-light-paper dark:bg-dark-paper text-light-ink dark:text-dark-ink font-sans antialiased transition-colors duration-300 relative overflow-x-clip">
+
+  <!-- Animated ShapeGrid Background (React Bits port) -->
+  <div id="shape-grid-bg" class="shape-grid" aria-hidden="true">
+    <canvas id="shape-grid-canvas" class="shape-grid-canvas"></canvas>
+  </div>
+
+  <!-- Floating Pill Header -->
+  <header class="sticky top-0 z-40 px-4 pt-4 pointer-events-none">
+    <div class="pointer-events-auto max-w-7xl mx-auto rounded-full bg-light-card/90 dark:bg-dark-card/90 border border-light-border dark:border-dark-border px-4 md:px-6 py-2.5 flex items-center justify-between gap-4 shadow-sm backdrop-blur-md">
+      <a href="#top" class="flex items-center gap-2.5 shrink-0">
+        <div class="w-8 h-8 rounded-lg bg-brand-blue text-on-brand-blue flex items-center justify-center">
+          <span class="material-symbols-rounded text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">tsunami</span>
+        </div>
+        <span class="font-display text-title-md text-light-ink dark:text-dark-ink">FloodGuard</span>
+      </a>
+
+      <nav class="hidden lg:flex items-center gap-6" aria-label="Main">
+        <a href="#difference" class="text-label-md text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink transition-colors whitespace-nowrap">Why FloodGuard</a>
+        <a href="#how" class="text-label-md text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink transition-colors whitespace-nowrap">How it works</a>
+        <a href="#telemetry-wall" class="text-label-md text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink transition-colors whitespace-nowrap">Telemetry Wall</a>
+        <a href="#alerts" class="text-label-md text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink transition-colors whitespace-nowrap">Alert levels</a>
+        <a href="#faq" class="text-label-md text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink transition-colors whitespace-nowrap">FAQs</a>
+      </nav>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="theme-toggle-btn" type="button" aria-label="Toggle light and dark theme" class="w-9 h-9 rounded-full bg-light-paper-2 dark:bg-dark-paper-2 text-light-ink dark:text-dark-ink border border-light-border dark:border-dark-border flex items-center justify-center transition-transform active:scale-95">
+          <span id="theme-toggle-icon" class="material-symbols-rounded text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">dark_mode</span>
+        </button>
+
+        <button id="mobile-menu-btn" type="button" aria-label="Toggle navigation menu" aria-expanded="false" onclick="toggleMobileMenu()" class="lg:hidden w-9 h-9 rounded-full bg-light-paper-2 dark:bg-dark-paper-2 text-light-ink dark:text-dark-ink border border-light-border dark:border-dark-border flex items-center justify-center transition-transform active:scale-95">
+          <span id="mobile-menu-icon" class="material-symbols-rounded text-title-md" aria-hidden="true">menu</span>
+        </button>
+
+        <button type="button" onclick="triggerApkDownload()" class="btn-swap inline-flex items-center gap-2 rounded-full bg-light-ink dark:bg-dark-ink text-light-paper dark:text-dark-paper px-3.5 sm:px-4 py-2 text-label-md transition-transform active:scale-95 whitespace-nowrap">
+          <span>Get the APK</span>
+          <span class="hidden sm:inline-block relative w-4 h-4 overflow-hidden" aria-hidden="true">
+            <span class="material-symbols-rounded text-body-sm arrow arrow-out">north_east</span>
+            <span class="material-symbols-rounded text-body-sm arrow arrow-in">north_east</span>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile & Tablet Dropdown Menu -->
+    <div id="mobile-menu-panel" class="hidden pointer-events-auto lg:hidden max-w-7xl mx-auto mt-2 rounded-2xl bg-light-card/95 dark:bg-dark-card/95 border border-light-border dark:border-dark-border p-4 shadow-xl backdrop-blur-md">
+      <nav class="flex flex-col gap-2" aria-label="Mobile navigation">
+        <a href="#difference" onclick="closeMobileMenu()" class="px-3 py-2 rounded-xl text-label-md text-light-ink dark:text-dark-ink hover:bg-light-paper-2 dark:hover:bg-dark-paper-2">Why FloodGuard</a>
+        <a href="#how" onclick="closeMobileMenu()" class="px-3 py-2 rounded-xl text-label-md text-light-ink dark:text-dark-ink hover:bg-light-paper-2 dark:hover:bg-dark-paper-2">How it works</a>
+        <a href="#telemetry-wall" onclick="closeMobileMenu()" class="px-3 py-2 rounded-xl text-label-md text-light-ink dark:text-dark-ink hover:bg-light-paper-2 dark:hover:bg-dark-paper-2">Telemetry Wall</a>
+        <a href="#alerts" onclick="closeMobileMenu()" class="px-3 py-2 rounded-xl text-label-md text-light-ink dark:text-dark-ink hover:bg-light-paper-2 dark:hover:bg-dark-paper-2">Alert levels</a>
+        <a href="#faq" onclick="closeMobileMenu()" class="px-3 py-2 rounded-xl text-label-md text-light-ink dark:text-dark-ink hover:bg-light-paper-2 dark:hover:bg-dark-paper-2">FAQs</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="relative z-10">
+
+    <!-- Editorial Hero Section -->
+    <section class="relative overflow-hidden pt-10 pb-16 md:pt-14 md:pb-24 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-5xl mx-auto text-center flex flex-col items-center gap-6">
+
+        <!-- Pill Badge -->
+        <div class="hero-rise inline-flex items-center gap-2 rounded-full bg-light-card dark:bg-dark-card border border-light-border dark:border-dark-border px-3.5 py-1.5 shadow-sm">
+          <span class="w-5 h-5 rounded-md bg-brand-blue text-on-brand-blue flex items-center justify-center">
+            <span class="material-symbols-rounded text-body-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">tsunami</span>
+          </span>
+          <span class="text-label-md text-light-ink dark:text-dark-ink">ESP32 Flood Early-Warning</span>
+        </div>
+
+        <!-- Editorial Headline with Serif Italic Accent -->
+        <h1 class="hero-rise-2 font-display text-hero-mobile md:text-hero text-light-ink dark:text-dark-ink text-balance max-w-3xl">
+          Trade the guesswork for <em class="font-serif italic font-medium text-brand-blue">instant flood clarity.</em>
+        </h1>
+
+        <!-- Lede -->
+        <p class="hero-rise-3 text-body-lg text-light-muted dark:text-dark-muted max-w-2xl text-pretty">
+          FloodGuard is an Android companion for your ESP32 water-level sensors: Roof and Land levels in real time, offline Bluetooth monitoring, and spoken TTS alerts. No cloud required.
+        </p>
+
+        <!-- Download APK + QR Pop Row -->
+        <div class="hero-rise-4 flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button type="button" onclick="triggerApkDownload()" class="inline-flex items-center gap-3 rounded-xl bg-light-ink dark:bg-dark-ink text-light-paper dark:text-dark-paper px-5 py-3 transition-transform hover:scale-[1.02] active:scale-95 shadow-sm">
+            <span class="material-symbols-rounded text-2xl" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">android</span>
+            <span class="text-left flex flex-col">
+              <span class="text-micro uppercase opacity-75">Download Android</span>
+              <span class="text-title-md">FloodGuard APK</span>
+            </span>
+          </button>
+
+          <button type="button" onclick="this.classList.toggle(&#39;is-open&#39;)" class="qr-chip-pop inline-flex items-center gap-3 rounded-xl bg-light-card dark:bg-dark-card border border-light-border dark:border-dark-border px-4 py-2.5 text-left">
+            <div class="w-9 h-9 rounded-lg bg-light-paper-2 dark:bg-dark-paper-2 flex items-center justify-center text-light-ink dark:text-dark-ink">
+              <span class="material-symbols-rounded text-title-lg" aria-hidden="true">qr_code_2</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="text-label-md text-light-ink dark:text-dark-ink">v2.4.1 • 14.2 MB</span>
+              <span class="text-body-sm text-light-muted dark:text-dark-muted">Hover or tap for QR</span>
+            </div>
+            <div class="qr-pop absolute left-1/2 bottom-full mb-3 w-48 rounded-2xl bg-light-card dark:bg-dark-card border border-light-border dark:border-dark-border p-4 shadow-2xl text-center z-50">
+              <div class="w-28 h-28 mx-auto rounded-xl bg-light-paper-2 dark:bg-dark-paper-2 flex items-center justify-center mb-2">
+                <span class="material-symbols-rounded text-6xl text-light-ink dark:text-dark-ink" aria-hidden="true">qr_code_2</span>
+              </div>
+              <span class="text-body-sm text-light-muted dark:text-dark-muted block">Scan with your Android phone</span>
+            </div>
+          </button>
+        </div>
+
+        <p class="hero-rise-4 text-body-sm text-light-muted dark:text-dark-muted">
+          <strong class="font-semibold text-light-ink dark:text-dark-ink">Free &amp; offline-first.</strong> Pairs directly with <span class="font-mono">FloodGuard_ESP32</span>.
+        </p>
+      </div>
+
+      <!-- Hero Phone Trio + Floating Note Chips -->
+      <div id="hero-trio-stage" class="hero-rise-4 max-w-5xl mx-auto mt-14 relative">
+        <!-- Ambient Stage Halo -->
+        <div class="stage-glow pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 md:w-[440px] md:h-[440px] rounded-full bg-brand-blue/15 dark:bg-sky-accent/15 blur-3xl" aria-hidden="true"></div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 items-center justify-items-center gap-6 relative py-6">
+
+          <!-- Left Tilted Phone (Dark Mode Preview) -->
+          <div class="hidden md:block md:col-span-3 hero-trio-parallax" data-depth="0.55">
+            <div class="phone-float-left">
+              <div class="w-56 rounded-3xl bg-charcoal border-4 border-charcoal-2 p-3 text-dark-ink shadow-xl transition-transform duration-300 hover:scale-105">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-micro text-dark-ink">DARK MODE</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-charcoal-2 border border-safe-bright/40 text-safe-bright text-micro">Active</span>
+                </div>
+                <div class="rounded-xl border border-safe-bright p-3 text-center mb-3 bg-charcoal-2">
+                  <div class="text-micro text-dark-ink">OVERALL LEVEL</div>
+                  <div class="font-display text-title-lg text-safe-bright">SAFE</div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="rounded-lg bg-charcoal-2 p-2">
+                    <div class="text-micro text-dark-ink">Roof</div>
+                    <div id="hero-dark-roof-val" class="font-mono text-body-sm text-dark-ink">12.4 cm</div>
+                  </div>
+                  <div class="rounded-lg bg-charcoal-2 p-2">
+                    <div class="text-micro text-dark-ink">Land</div>
+                    <div id="hero-dark-land-val" class="font-mono text-body-sm text-dark-ink">18.2 cm</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Center Main Phone (Interactive App Screen) -->
+          <div class="md:col-span-6 z-10 w-full max-w-xs hero-trio-parallax" data-depth="1">
+            <div class="phone-float-center">
+              <div class="rounded-3xl bg-light-card dark:bg-dark-card border-4 border-light-ink dark:border-dark-border p-4 shadow-2xl flex flex-col gap-3 transition-shadow duration-300 hover:shadow-[0_28px_60px_-15px_rgba(37,99,235,0.28)]">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-md bg-brand-blue text-on-brand-blue flex items-center justify-center">
+                      <span class="material-symbols-rounded text-body-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">tsunami</span>
+                    </div>
+                    <span class="font-display text-title-md text-light-ink dark:text-dark-ink">FloodGuard</span>
+                  </div>
+                  <span id="hero-phone-bt-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-paper-2 dark:bg-dark-paper-2 text-micro text-light-muted dark:text-dark-muted">
+                    <span class="relative flex h-2 w-2 items-center justify-center">
+                      <span id="hero-phone-bt-ping" class="beacon-ring absolute inline-flex h-full w-full rounded-full bg-safe-bright opacity-75"></span>
+                      <span id="hero-phone-bt-dot" class="relative inline-flex w-1.5 h-1.5 rounded-full bg-safe-bright"></span>
+                    </span>
+                    <span id="hero-phone-bt-text">Active</span>
+                  </span>
+                </div>
+
+                <div id="hero-phone-status-box" class="rounded-2xl border-2 border-safe p-4 text-center bg-light-paper dark:bg-dark-paper transition-all duration-300">
+                  <div class="text-micro uppercase text-light-muted dark:text-dark-muted">OVERALL FLOOD LEVEL</div>
+                  <div id="hero-phone-status-title" class="font-display text-section-mobile text-safe dark:text-safe-bright my-0.5 transition-transform duration-300">SAFE</div>
+                  <p id="hero-phone-status-desc" class="text-body-sm text-light-muted dark:text-dark-muted">All water level sensors reporting normal parameters.</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div class="rounded-xl border border-light-border dark:border-dark-border p-3 bg-light-paper dark:bg-dark-paper">
+                    <div class="flex items-center justify-between text-body-sm text-light-muted dark:text-dark-muted mb-1">
+                      <span>Roof Level</span>
+                      <span class="material-symbols-rounded text-body-md text-brand-blue" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">home</span>
+                    </div>
+                    <div class="font-display text-title-md">SAFE</div>
+                    <div id="hero-phone-roof-val" class="font-mono text-micro text-light-muted dark:text-dark-muted mt-0.5 transition-colors duration-300">12.4 cm</div>
+                    <div class="mt-2 h-1 w-full rounded-full bg-light-paper-2 dark:bg-dark-paper-2 overflow-hidden">
+                      <div id="hero-phone-roof-bar" class="h-full rounded-full bg-safe dark:bg-safe-bright transition-all duration-700" style="width: 24%;"></div>
+                    </div>
+                  </div>
+                  <div class="rounded-xl border border-light-border dark:border-dark-border p-3 bg-light-paper dark:bg-dark-paper">
+                    <div class="flex items-center justify-between text-body-sm text-light-muted dark:text-dark-muted mb-1">
+                      <span>Land Level</span>
+                      <span class="material-symbols-rounded text-body-md text-brand-blue" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">water</span>
+                    </div>
+                    <div class="font-display text-title-md">SAFE</div>
+                    <div id="hero-phone-land-val" class="font-mono text-micro text-light-muted dark:text-dark-muted mt-0.5 transition-colors duration-300">18.2 cm</div>
+                    <div class="mt-2 h-1 w-full rounded-full bg-light-paper-2 dark:bg-dark-paper-2 overflow-hidden">
+                      <div id="hero-phone-land-bar" class="h-full rounded-full bg-safe dark:bg-safe-bright transition-all duration-700" style="width: 32%;"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <button id="hero-phone-bt-btn" type="button" onclick="toggleHeroBluetooth()" class="w-full py-2.5 rounded-xl bg-brand-blue text-on-brand-blue text-label-md flex items-center justify-center gap-1.5 transition-all hover:brightness-110 active:scale-95">
+                  <span class="material-symbols-rounded text-body-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">bolt</span>
+                  <span id="hero-phone-bt-label">Stop Bluetooth Service</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Tilted Phone (Alert Guidance Preview) -->
+          <div class="hidden md:block md:col-span-3 hero-trio-parallax" data-depth="0.55">
+            <div class="phone-float-right">
+              <div class="w-56 rounded-3xl bg-light-card dark:bg-dark-card border-4 border-light-border dark:border-dark-border p-3 shadow-xl flex flex-col gap-2.5 transition-transform duration-300 hover:scale-105">
+                <div class="text-micro text-light-muted dark:text-dark-muted uppercase">ALERT SIMULATION</div>
+                <button type="button" onclick="setHeroPhoneAlert(&#39;SAFE&#39;)" class="text-left rounded-xl bg-safe-tint text-on-safe-tint p-2.5 text-body-sm transition-transform hover:scale-[1.03] active:scale-95">
+                  <strong>SAFE:</strong> Water levels are normal so you can continue your work.
+                </button>
+                <button type="button" onclick="setHeroPhoneAlert(&#39;WATCH&#39;)" class="text-left rounded-xl bg-watch-tint text-on-watch-tint p-2.5 text-body-sm transition-transform hover:scale-[1.03] active:scale-95">
+                  <strong>WATCH:</strong> Water level is rising, keep an eye on it.
+                </button>
+                <button type="button" onclick="setHeroPhoneAlert(&#39;EVACUATE&#39;)" class="text-left rounded-xl bg-danger-tint text-on-danger-tint p-2.5 text-body-sm transition-transform hover:scale-[1.03] active:scale-95">
+                  <strong>EVACUATE:</strong> Move to higher altitudes immediately.
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4 Floating Note Chips (Desktop) -->
+          <div class="hidden lg:flex hero-trio-parallax note-float absolute -top-2 left-4 rounded-2xl bg-light-card dark:bg-dark-card border border-light-border dark:border-dark-border px-4 py-3 shadow-md flex-col gap-1 z-20" data-depth="1.35">
+            <span class="text-micro uppercase text-light-muted dark:text-dark-muted">Today&#39;s reading</span>
+            <span id="hero-chip-roof" class="font-display text-title-md">Roof: 12.4 cm</span>
+            <span class="text-body-sm text-light-muted dark:text-dark-muted">Normal · 7-day baseline</span>
+          </div>
+
+          <div class="hidden lg:flex hero-trio-parallax note-float-2 absolute top-4 right-4 rounded-2xl bg-light-card dark:bg-dark-card border border-light-border dark:border-dark-border px-4 py-3 shadow-md items-center gap-3 z-20" data-depth="1.35">
+            <span class="material-symbols-rounded text-2xl text-safe dark:text-safe-bright" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">bluetooth_connected</span>
+            <div class="flex flex-col">
+              <span class="font-display text-title-md">BLE 5.0 Direct</span>
+              <span class="text-body-sm text-light-muted dark:text-dark-muted">Zero Wi-Fi needed.</span>
+            </div>
+          </div>
+
+          <div class="hidden lg:flex hero-trio-parallax note-float-3 absolute -bottom-4 -left-4 rounded-2xl bg-light-card dark:bg-dark-card border border-light-border dark:border-dark-border px-4 py-3 shadow-md flex-col gap-2 z-20" data-depth="1.35">
+            <span class="text-micro uppercase text-light-muted dark:text-dark-muted">TTS Voice</span>
+            <span class="text-label-md">Every alert, spoken aloud</span>
+            <div id="hero-sound-wave" class="sound-wave flex items-end gap-1 h-4" aria-hidden="true"></div>
+          </div>
+
+          <div class="hidden lg:flex hero-trio-parallax note-float-4 absolute -bottom-4 -right-4 rounded-2xl bg-light-card dark:bg-dark-card border border-light-border dark:border-dark-border px-4 py-3 shadow-md flex-col gap-0.5 z-20" data-depth="1.35">
+            <span class="text-micro uppercase text-light-muted dark:text-dark-muted">ESP32 Node</span>
+            <span class="font-mono text-label-md text-brand-blue">FloodGuard_ESP32</span>
+            <span id="hero-chip-rssi" class="text-body-sm text-light-muted dark:text-dark-muted">RSSI -58 dBm</span>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ScrollVelocity Telemetry Band (React Bits port) -->
+    <section id="scroll-velocity-band" class="border-y border-light-border dark:border-dark-border bg-light-paper-2 dark:bg-dark-paper-2 py-6 overflow-hidden select-none" aria-label="FloodGuard live telemetry stream">
+      <div id="scroll-velocity-root" class="w-full flex flex-col gap-2"></div>
+    </section>
+
+    <!-- Dark Editorial Contrast Section: / The difference [001] -->
+    <section id="difference" class="relative bg-charcoal text-dark-ink py-20 px-4 overflow-hidden">
+      <div class="pointer-events-none absolute -top-24 right-1/4 w-96 h-96 rounded-full bg-brand-blue/10 blur-3xl" aria-hidden="true"></div>
+      <div class="max-w-5xl mx-auto flex flex-col gap-12 relative z-10">
+        <div class="flex items-center justify-between border-b border-dark-border pb-4 text-micro text-dark-muted">
+          <span>/ THE DIFFERENCE</span>
+          <span class="inline-flex items-center gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-sky-accent animate-ping"></span>
+            [001]
+          </span>
+        </div>
+
+        <h2 class="font-display text-section-mobile md:text-section max-w-3xl text-balance">
+          A flash flood rises in minutes. <em class="font-serif italic font-medium text-sky-accent">FloodGuard warns you in seconds.</em>
+        </h2>
+
+        <!-- Animated Comparison Bars -->
+        <div class="flex flex-col gap-6 max-w-2xl rounded-2xl bg-charcoal-2/50 border border-dark-border p-6">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-body-sm text-dark-muted">Manual storm check</span>
+              <span id="diff-manual-count" class="font-display text-title-lg tabular-nums">45 min</span>
+            </div>
+            <div class="h-3.5 rounded-full bg-dark-paper overflow-hidden">
+              <div id="diff-manual-bar" class="h-full rounded-full bg-dark-muted/45 transition-all duration-[1400ms] ease-out" style="width: 100%;"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-body-sm text-dark-muted inline-flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-sky-accent animate-pulse"></span>
+                FloodGuard ESP32 alert
+              </span>
+              <span id="diff-fg-count" class="font-display text-title-lg text-sky-accent tabular-nums">2 sec</span>
+            </div>
+            <div class="h-3.5 rounded-full bg-dark-paper overflow-hidden relative">
+              <div id="diff-fg-bar" class="h-full rounded-full bg-sky-accent shadow-[0_0_16px_rgba(96,165,250,0.65)] transition-all duration-500 ease-out" style="width: 32px;"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <p class="text-body-sm text-dark-muted">Drawn to scale. Continuous sensor polling, zero guesswork.</p>
+            <button type="button" onclick="replayDifferenceRace()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-dark-paper border border-dark-border text-micro text-sky-accent hover:border-sky-accent transition-colors">
+              <span class="material-symbols-rounded text-body-sm" aria-hidden="true">replay</span>
+              Replay
+            </button>
+          </div>
+        </div>
+
+        <!-- 3 Interactive Objection Answers -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
+          <button type="button" onclick="pulseObjectionCard(this)" class="text-left rounded-2xl bg-charcoal-2/70 border border-dark-border p-5 flex flex-col gap-3 hover:border-sky-accent/70 hover:-translate-y-1 transition-all duration-300">
+            <span class="w-9 h-9 rounded-xl bg-brand-blue/20 text-sky-accent flex items-center justify-center">
+              <span class="material-symbols-rounded text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">bluetooth_connected</span>
+            </span>
+            <q class="font-serif italic text-body-md text-dark-muted">What if Wi-Fi goes out?</q>
+            <p class="font-display text-title-lg text-dark-ink">Direct Bluetooth to your phone.</p>
+          </button>
+
+          <button type="button" onclick="pulseObjectionCard(this)" class="text-left rounded-2xl bg-charcoal-2/70 border border-dark-border p-5 flex flex-col gap-3 hover:border-sky-accent/70 hover:-translate-y-1 transition-all duration-300">
+            <span class="w-9 h-9 rounded-xl bg-brand-blue/20 text-sky-accent flex items-center justify-center">
+              <span class="material-symbols-rounded text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">record_voice_over</span>
+            </span>
+            <q class="font-serif italic text-body-md text-dark-muted">What if I&#39;m asleep?</q>
+            <p class="font-display text-title-lg text-dark-ink">Spoken TTS voice &amp; push alerts.</p>
+          </button>
+
+          <button type="button" onclick="pulseObjectionCard(this)" class="text-left rounded-2xl bg-charcoal-2/70 border border-dark-border p-5 flex flex-col gap-3 hover:border-sky-accent/70 hover:-translate-y-1 transition-all duration-300">
+            <span class="w-9 h-9 rounded-xl bg-brand-blue/20 text-sky-accent flex items-center justify-center">
+              <span class="material-symbols-rounded text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">touch_app</span>
+            </span>
+            <q class="font-serif italic text-body-md text-dark-muted">How do I test it first?</q>
+            <p class="font-display text-title-lg text-dark-ink">One-tap Safe, Watch &amp; Evacuate.</p>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works Section: / How it works [002] -->
+    <section id="how" class="py-20 px-4">
+      <div class="max-w-5xl mx-auto flex flex-col gap-12">
+        <div class="flex items-center justify-between border-b border-light-border dark:border-dark-border pb-4 text-micro text-light-muted dark:text-dark-muted">
+          <span>/ HOW IT WORKS</span>
+          <span>[002]</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-end">
+          <h2 class="font-display text-section-mobile md:text-section text-balance">
+            Pair it. Monitor it. <em class="font-serif italic font-medium text-brand-blue">Act before it floods.</em>
+          </h2>
+          <p class="text-body-lg text-light-muted dark:text-dark-muted text-pretty">
+            Place your ESP32 water sensors on the roof and ground level. FloodGuard handles pairing, live centimeter tracking, and instant alert simulation.
+          </p>
+        </div>
+
+        <!-- Interactive 2-Column Steps + Live Stage -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div class="lg:col-span-6 flex flex-col gap-4">
+            <button type="button" onclick="selectStep(0)" id="step-0" class="text-left rounded-2xl border border-brand-blue bg-light-card dark:bg-dark-card p-6 transition-all">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="w-7 h-7 rounded-full bg-brand-blue text-on-brand-blue flex items-center justify-center text-label-md">1</span>
+                <span class="text-micro uppercase text-brand-blue">Pair</span>
+              </div>
+              <h3 class="font-display text-title-lg mb-1">One tap to start Bluetooth service.</h3>
+              <p class="text-body-md text-light-muted dark:text-dark-muted">Connects directly to your <span class="font-mono">FloodGuard_ESP32</span> node and streams live payload status at the bottom of your screen.</p>
+            </button>
+
+            <button type="button" onclick="selectStep(1)" id="step-1" class="text-left rounded-2xl border border-light-border dark:border-dark-border bg-light-card dark:bg-dark-card p-6 transition-all">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="w-7 h-7 rounded-full bg-light-paper-2 dark:bg-dark-paper-2 text-light-ink dark:text-dark-ink flex items-center justify-center text-label-md">2</span>
+                <span class="text-micro uppercase text-light-muted dark:text-dark-muted">Monitor</span>
+              </div>
+              <h3 class="font-display text-title-lg mb-1">Dual-zone Roof &amp; Land readings.</h3>
+              <p class="text-body-md text-light-muted dark:text-dark-muted">Track both sensors side-by-side with clear <span class="font-mono">NORMAL</span> badges, centimeter values, and fill bars.</p>
+            </button>
+
+            <button type="button" onclick="selectStep(2)" id="step-2" class="text-left rounded-2xl border border-light-border dark:border-dark-border bg-light-card dark:bg-dark-card p-6 transition-all">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="w-7 h-7 rounded-full bg-light-paper-2 dark:bg-dark-paper-2 text-light-ink dark:text-dark-ink flex items-center justify-center text-label-md">3</span>
+                <span class="text-micro uppercase text-light-muted dark:text-dark-muted">Simulate &amp; Act</span>
+              </div>
+              <h3 class="font-display text-title-lg mb-1">Test TTS voice &amp; read clear guidance.</h3>
+              <p class="text-body-md text-light-muted dark:text-dark-muted">Tap SAFE, WATCH, or EVACUATE anytime to verify TTS audio and view step-by-step safety instructions.</p>
+            </button>
+          </div>
+
+          <div class="lg:col-span-6 rounded-3xl bg-light-paper-2 dark:bg-dark-paper-2 border border-light-border dark:border-dark-border p-8 flex flex-col items-center justify-center min-h-[380px]">
+            <div id="stage-card" class="w-full max-w-xs rounded-2xl bg-light-card dark:bg-dark-card border border-light-border dark:border-dark-border p-5 shadow-lg flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <span id="stage-tag" class="text-micro uppercase text-brand-blue">STEP 1 · BLUETOOTH SERVICE</span>
+                <span id="stage-icon" class="material-symbols-rounded text-title-lg text-brand-blue" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">bluetooth_connected</span>
+              </div>
+              <h4 id="stage-title" class="font-display text-title-lg">Connected to FloodGuard_ESP32</h4>
+              <p id="stage-desc" class="text-body-md text-light-muted dark:text-dark-muted">Live RSSI -58 dBm telemetry streaming with zero cloud latency.</p>
+              <div class="rounded-xl bg-light-paper dark:bg-dark-paper border border-light-border dark:border-dark-border p-3 font-mono text-body-sm">
+                Last Payload: Connected to FloodGuard_ESP32
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GridMotion Live Telemetry Wall -->
+    <section id="telemetry-wall" class="bg-charcoal text-dark-ink border-y border-dark-border py-16 md:py-20 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-7xl mx-auto flex flex-col gap-8">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div class="flex flex-col gap-2">
+            <span class="text-micro uppercase text-dark-muted">/ LIVE TELEMETRY WALL [003]</span>
+            <h2 class="font-display text-section-mobile md:text-section">Every sensor state, always in motion.</h2>
+          </div>
+          <p class="text-body-md text-dark-muted max-w-md">
+            Move your pointer across the angled telemetry wall to spotlight live FloodGuard readings, escalation rules, and offline ESP32 packets.
+          </p>
+        </div>
+
+        <div id="grid-motion-wall" class="grid-motion rounded-3xl border border-dark-border bg-dark-paper w-full aspect-[16/9] min-h-[340px] max-h-[620px]">
+          <div id="grid-motion-plane" class="grid-motion__plane" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ScrollExpand Field Showcase (React Bits port) -->
+    <section id="field-showcase" class="bg-charcoal text-dark-ink py-14 md:py-20" aria-label="FloodGuard field hardware showcase">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 md:pb-12 flex flex-col md:flex-row md:items-end justify-between gap-4 reveal-on-scroll">
+        <div class="flex flex-col gap-2">
+          <span class="text-micro uppercase text-dark-muted">/ FIELD HARDWARE [004]</span>
+          <h2 class="font-display text-section-mobile md:text-section">Built for the storm.</h2>
+        </div>
+        <p class="text-body-md text-dark-muted max-w-md">
+          Weatherproof ESP32 ultrasonic nodes keep streaming millimeter water-level readings even when local power and cellular networks fail.
+        </p>
+      </div>
+
+      <div id="scroll-expand-root" class="scroll-expand">
+        <div id="scroll-expand-track" class="scroll-expand__track">
+          <div id="scroll-expand-stage" class="scroll-expand__stage">
+            <div id="scroll-expand-frame" class="scroll-expand__frame">
+              <img id="scroll-expand-media" class="scroll-expand__media" src="https://lh3.googleusercontent.com/aida/ALJJyrBronZyIPyaKzaqbyTWIJVHLgGq7jkJea5617JwT0HHJs667U9JwrzvlyAx0UJhX9TcNctl0YL8S9B1m5HP6lr_OkLmB0DTeZ3XwxGSwsvCHPCxiRc4y0dRG2e-eLUSHu5KvcLTGq7mgIaqYdLRXJaqoWA3njomydm8jtUG4FBuiQFAxIkjlF3ZVkqjcfEioZF5ieC_J0x9BxjV4KPA7RU7Hfw0DP4tBC6JwPU-adlaoPhXUgHWiFRnn_mnpFye" alt="FloodGuard ESP32 ultrasonic water-level sensor beside a storm-swollen river channel" draggable="false" decoding="async" data-stitch-original-src="21e5b8046d159229===../../images/flood_sensor_expand.jpg">
+              <div id="scroll-expand-scrim" class="scroll-expand__scrim"></div>
+              <div id="scroll-expand-overlay" class="scroll-expand__overlay">
+                <span class="text-micro uppercase tracking-widest text-sky-accent mb-3">/ FIELD TELEMETRY · ZERO CLOUD</span>
+                <h2 class="font-display text-section-mobile md:text-section text-white max-w-2xl mb-3">Every millimeter, offline.</h2>
+                <p class="text-body-lg text-dark-ink/90 max-w-xl">
+                  From roof drainage to rising ground water, FloodGuard streams direct Bluetooth telemetry and spoken alerts—even when cell towers go dark.
+                </p>
+              </div>
+            </div>
+            <div id="scroll-expand-title" class="scroll-expand__title">Built for the storm</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- No Language Barriers: Pinned Scroll-Animated Phone Section -->
+    <section id="languages" class="relative" aria-label="No Language Barriers multilingual voice and text alerts">
+      <div id="lang-scroll-track" class="relative w-full">
+        <div id="lang-scroll-stage" class="lg:sticky lg:top-0 lg:min-h-screen flex items-center py-12 md:py-16 px-4 sm:px-6 lg:px-8">
+          <div class="max-w-6xl mx-auto w-full flex flex-col gap-8">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div class="flex flex-col gap-1.5">
+                <span class="text-micro uppercase text-brand-blue dark:text-sky-accent">/ VOICE &amp; LOCALIZATION [005]</span>
+                <h2 class="font-display text-section-mobile md:text-section">No Language <span class="font-serif italic font-normal text-brand-blue dark:text-sky-accent">Barriers.</span></h2>
+              </div>
+              <div class="w-full md:w-64">
+                <div class="h-1.5 w-full rounded-full bg-light-paper-2 dark:bg-dark-paper-2 overflow-hidden">
+                  <div id="lang-scroll-progress" class="h-full rounded-full bg-brand-blue transition-all duration-150" style="width: 33%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+              <!-- Left: 3 Colorful Scroll-Linked Language Cards -->
+              <div id="lang-steps-list" class="lg:col-span-5 flex flex-col gap-3">
+
+                <button type="button" onclick="jumpToLanguage(0)" data-lang-idx="0" class="lang-step-card text-left rounded-2xl border-2 border-blue-600 bg-blue-50/70 dark:bg-blue-950/30 p-4 shadow-sm">
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <span class="text-micro uppercase text-blue-700 dark:text-blue-300">01 · ENGLISH</span>
+                    <span class="px-2 py-0.5 rounded-full bg-blue-600 text-white font-mono text-micro">en-US · en-IN</span>
+                  </div>
+                  <h3 class="font-display text-title-md">English</h3>
+                  <p class="text-body-sm text-light-muted dark:text-dark-muted">Clear flood alerts: &#34;Water levels are normal so you can continue your work.&#34;</p>
+                </button>
+
+                <button type="button" onclick="jumpToLanguage(1)" data-lang-idx="1" class="lang-step-card text-left rounded-2xl border border-light-border dark:border-dark-border bg-light-card dark:bg-dark-card p-4">
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <span class="text-micro uppercase text-amber-700 dark:text-amber-300">02 · हिन्दी</span>
+                    <span class="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 font-mono text-micro">hi-IN · TTS</span>
+                  </div>
+                  <h3 class="font-display text-title-md">Hindi</h3>
+                  <p class="text-body-sm text-light-muted dark:text-dark-muted">हिन्दी अलर्ट: &#34;जल स्तर सामान्य है, आप अपना काम जारी रख सकते हैं।&#34;</p>
+                </button>
+
+                <button type="button" onclick="jumpToLanguage(2)" data-lang-idx="2" class="lang-step-card text-left rounded-2xl border border-light-border dark:border-dark-border bg-light-card dark:bg-dark-card p-4">
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <span class="text-micro uppercase text-emerald-700 dark:text-emerald-300">03 · বাংলা</span>
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 font-mono text-micro">bn-IN · bn-BD</span>
+                  </div>
+                  <h3 class="font-display text-title-md">Bengali</h3>
+                  <p class="text-body-sm text-light-muted dark:text-dark-muted">বাংলা অ্যালার্ট: &#34;জলের স্তর স্বাভাবিক আছে, আপনি আপনার কাজ চালিয়ে যেতে পারেন।&#34;</p>
+                </button>
+
+              </div>
+
+              <!-- Right: Bigger Colorful Animated Phone Preview -->
+              <div class="lg:col-span-7 flex justify-center">
+                <div id="lang-phone-stage-bg" class="relative w-full max-w-lg rounded-[2.25rem] bg-gradient-to-br from-blue-600/15 via-light-paper-2 to-sky-500/15 dark:from-blue-600/20 dark:via-dark-paper-2 dark:to-sky-500/20 border border-light-border dark:border-dark-border p-6 sm:p-10 flex flex-col items-center transition-colors duration-500 overflow-hidden">
+                  <div id="lang-phone-glow" class="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full bg-blue-500/25 blur-3xl transition-colors duration-500" aria-hidden="true"></div>
+
+                  <div class="relative z-10 w-full max-w-[360px] sm:max-w-[380px] rounded-[2rem] bg-light-card dark:bg-dark-card border-4 border-light-ink dark:border-dark-border p-5 sm:p-6 shadow-2xl flex flex-col gap-4 transition-transform duration-300 hover:scale-[1.015]">
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-2.5">
+                        <div id="lang-phone-icon-box" class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center transition-colors duration-300">
+                          <span class="material-symbols-rounded text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">translate</span>
+                        </div>
+                        <span class="font-display text-title-lg text-light-ink dark:text-dark-ink">FloodGuard</span>
+                      </div>
+                      <span id="lang-phone-badge" class="px-3 py-1 rounded-full bg-blue-600 text-white text-micro transition-colors duration-300">English</span>
+                    </div>
+
+                    <!-- Animated Swapping Content -->
+                    <div id="lang-phone-screen" class="flex flex-col gap-3.5 transition-all duration-300">
+                      <div id="lang-phone-card" class="rounded-2xl border-2 border-blue-500/60 p-5 sm:p-6 text-center bg-blue-50/50 dark:bg-blue-950/25 transition-colors duration-300">
+                        <div id="lang-phone-eyebrow" class="text-micro uppercase text-light-muted dark:text-dark-muted">OVERALL FLOOD LEVEL</div>
+                        <div id="lang-phone-status" class="font-display text-section-mobile md:text-section text-safe dark:text-safe-bright my-1.5">SAFE</div>
+                        <p id="lang-phone-message" class="text-body-md text-light-ink dark:text-dark-ink">Water levels are normal so you can continue your work.</p>
+                      </div>
+
+                      <div id="lang-phone-sublist" class="rounded-xl border border-light-border dark:border-dark-border p-3.5 bg-light-paper dark:bg-dark-paper flex flex-col gap-2 text-body-md">
+                        <div class="flex items-center justify-between">
+                          <span class="text-light-muted dark:text-dark-muted">Roof: <strong class="font-mono text-light-ink dark:text-dark-ink">12.4 cm</strong></span>
+                          <span class="text-light-muted dark:text-dark-muted">Land: <strong class="font-mono text-light-ink dark:text-dark-ink">18.2 cm</strong></span>
+                        </div>
+                      </div>
+
+                      <div class="rounded-xl bg-light-paper-2 dark:bg-dark-paper-2 p-3.5 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <span id="lang-phone-tts-icon" class="material-symbols-rounded text-title-lg text-blue-600 dark:text-blue-400 shrink-0 transition-colors duration-300" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">record_voice_over</span>
+                          <span id="lang-phone-tts" class="text-body-sm font-semibold truncate">TTS Voice: en-US Ready</span>
+                        </div>
+                        <div class="sound-wave flex items-end gap-0.5 h-4 shrink-0" aria-hidden="true">
+                          <i style="animation-delay:0ms"></i>
+                          <i style="animation-delay:180ms"></i>
+                          <i style="animation-delay:360ms"></i>
+                          <i style="animation-delay:120ms"></i>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Language Step Dots -->
+                    <div class="flex items-center justify-between pt-1">
+                      <span id="lang-phone-counter" class="font-mono text-micro text-light-muted dark:text-dark-muted">01 / 03</span>
+                      <div class="flex items-center gap-1.5" aria-hidden="true">
+                        <span class="lang-dot w-6 h-1.5 rounded-full bg-blue-600 transition-all duration-300"></span>
+                        <span class="lang-dot w-1.5 h-1.5 rounded-full bg-light-border dark:bg-dark-border transition-all duration-300"></span>
+                        <span class="lang-dot w-1.5 h-1.5 rounded-full bg-light-border dark:bg-dark-border transition-all duration-300"></span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Alert Levels Section -->
+    <section id="alerts" class="bg-light-paper-2 dark:bg-dark-paper-2 py-20 px-4 border-y border-light-border dark:border-dark-border">
+      <div class="max-w-5xl mx-auto flex flex-col gap-10">
+        <div class="flex flex-col gap-2">
+          <span class="text-micro uppercase text-light-muted dark:text-dark-muted">/ ALERT ESCALATION</span>
+          <h2 class="font-display text-section-mobile md:text-section">Three clear states. Zero panic.</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+          <article class="rounded-2xl bg-light-card dark:bg-dark-card border border-safe p-6 flex flex-col gap-3">
+            <span class="self-start px-2.5 py-1 rounded-md bg-safe-tint text-on-safe-tint text-micro">SAFE</span>
+            <p class="text-body-md text-light-muted dark:text-dark-muted">Water levels are normal so you can continue your work.</p>
+          </article>
+
+          <article class="rounded-2xl bg-light-card dark:bg-dark-card border border-watch p-6 flex flex-col gap-3">
+            <span class="self-start px-2.5 py-1 rounded-md bg-watch-tint text-on-watch-tint text-micro">WATCH</span>
+            <p class="text-body-md text-light-muted dark:text-dark-muted">Water level is rising — keep an eye on it and prepare for flood.</p>
+          </article>
+
+          <article class="rounded-2xl bg-light-card dark:bg-dark-card border border-danger p-6 flex flex-col gap-3">
+            <span class="self-start px-2.5 py-1 rounded-md bg-danger-tint text-on-danger-tint text-micro">EVACUATE</span>
+            <p class="text-body-md text-light-muted dark:text-dark-muted">Very high chances for flood at any moment — evacuate to higher altitudes or regions that aren&#39;t prone to flood.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Accordion -->
+    <section id="faq" class="py-20 px-4">
+      <div class="max-w-3xl mx-auto flex flex-col gap-8">
+        <div class="flex flex-col gap-2">
+          <span class="text-micro uppercase text-light-muted dark:text-dark-muted">/ QUESTIONS</span>
+          <h2 class="font-display text-section-mobile md:text-section">Frequently asked</h2>
+        </div>
+
+        <div class="flex flex-col divide-y divide-light-border dark:divide-dark-border border-y border-light-border dark:border-dark-border">
+          <details class="group py-5" open>
+            <summary class="flex items-center justify-between cursor-pointer list-none font-display text-title-md">
+              <span>Does FloodGuard work without internet or mobile data?</span>
+              <span class="material-symbols-rounded text-title-lg text-light-muted dark:text-dark-muted group-open:rotate-45 transition-transform" aria-hidden="true">add</span>
+            </summary>
+            <p class="pt-3 text-body-md text-light-muted dark:text-dark-muted">Yes. The Android app communicates directly with your FloodGuard_ESP32 hardware over Bluetooth, so alerts and TTS voice warnings still fire during power or cellular outages.</p>
+          </details>
+
+          <details class="group py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none font-display text-title-md">
+              <span>What Android version is required for the APK?</span>
+              <span class="material-symbols-rounded text-title-lg text-light-muted dark:text-dark-muted group-open:rotate-45 transition-transform" aria-hidden="true">add</span>
+            </summary>
+            <p class="pt-3 text-body-md text-light-muted dark:text-dark-muted">FloodGuard v2.4.1 supports Android 8.0 (Oreo) and newer, including full support for Light Mode, Dark Mode, and background Bluetooth service monitoring.</p>
+          </details>
+
+          <details class="group py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none font-display text-title-md">
+              <span>How do I test TTS voice and push notifications?</span>
+              <span class="material-symbols-rounded text-title-lg text-light-muted dark:text-dark-muted group-open:rotate-45 transition-transform" aria-hidden="true">add</span>
+            </summary>
+            <p class="pt-3 text-body-md text-light-muted dark:text-dark-muted">Inside the Controls &amp; Testing panel, tap SAFE, WATCH, or EVACUATE to trigger a simulated TTS voice announcement, push notification, and on-screen safety guidance.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Download CTA -->
+    <section id="get" class="pb-20 px-4">
+      <div class="max-w-4xl mx-auto rounded-3xl bg-charcoal text-dark-ink p-8 md:p-12 text-center flex flex-col items-center gap-6">
+        <span class="text-micro uppercase text-sky-accent">READY FOR STORM SEASON</span>
+        <h2 class="font-display text-section-mobile md:text-section max-w-xl text-balance">
+          Get FloodGuard for Android today.
+        </h2>
+        <p class="text-body-md text-dark-muted max-w-lg">
+          Version 2.4.1 • Signed Android APK (14.2 MB) • Compatible with FloodGuard_ESP32
+        </p>
+        <button type="button" onclick="triggerApkDownload()" class="inline-flex items-center gap-3 rounded-xl bg-brand-blue text-on-brand-blue px-6 py-3.5 text-label-md font-semibold transition-transform hover:scale-[1.02] active:scale-95">
+          <span class="material-symbols-rounded text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">download</span>
+          <span>Download Android APK (v2.4.1)</span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="relative z-10 border-t border-light-border dark:border-dark-border py-8 px-4 text-center md:text-left">
+    <div class="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-body-sm text-light-muted dark:text-dark-muted">
+      <span>FloodGuard — ESP32 Early Flood Warning</span>
+      <span class="font-mono">v2.4.1 • Android APK</span>
+    </div>
+  </footer>
+
+  <!-- Interactive APK Download Modal -->
+  <div id="apk-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="apk-modal-title">
+    <div class="w-full max-w-md rounded-3xl bg-light-card dark:bg-dark-card border border-light-border dark:border-dark-border p-6 shadow-2xl flex flex-col gap-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-brand-blue text-on-brand-blue flex items-center justify-center">
+            <span class="material-symbols-rounded text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">android</span>
+          </div>
+          <div>
+            <h3 id="apk-modal-title" class="font-display text-title-md text-light-ink dark:text-dark-ink">FloodGuard_v2.4.1.apk</h3>
+            <p class="text-body-sm text-light-muted dark:text-dark-muted">14.2 MB • Android 8.0+</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeApkModal()" aria-label="Close modal" class="w-9 h-9 rounded-full bg-light-paper-2 dark:bg-dark-paper-2 text-light-ink dark:text-dark-ink flex items-center justify-center hover:opacity-80">
+          <span class="material-symbols-rounded text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="rounded-2xl bg-light-paper dark:bg-dark-paper border border-light-border dark:border-dark-border p-4 flex flex-col gap-2 text-body-sm text-light-muted dark:text-dark-muted">
+        <div class="flex items-center justify-between">
+          <span>Package</span>
+          <span class="font-mono text-light-ink dark:text-dark-ink">com.floodguard.esp32</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Hardware</span>
+          <span class="font-mono text-light-ink dark:text-dark-ink">FloodGuard_ESP32 (BLE)</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Build</span>
+          <span class="font-mono text-safe dark:text-safe-bright">Signed Release</span>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-3">
+        <button type="button" onclick="closeApkModal()" class="px-4 py-2.5 rounded-xl border border-light-border dark:border-dark-border text-label-md text-light-ink dark:text-dark-ink">Close</button>
+        <button type="button" onclick="confirmApkReady()" class="px-5 py-2.5 rounded-xl bg-brand-blue text-on-brand-blue text-label-md inline-flex items-center gap-2 transition-transform active:scale-95">
+          <span class="material-symbols-rounded text-body-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">download_done</span>
+          <span>Start APK Install</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive APK Download Toast -->
+  <div id="download-toast" role="status" class="hidden fixed bottom-6 right-6 z-50 max-w-sm rounded-2xl bg-light-card dark:bg-dark-card border border-light-border dark:border-dark-border px-4 py-3 shadow-xl flex items-center gap-3">
+    <div class="w-9 h-9 rounded-lg bg-safe-tint text-on-safe-tint flex items-center justify-center shrink-0">
+      <span class="material-symbols-rounded text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">download_done</span>
+    </div>
+    <div class="flex flex-col">
+      <span class="text-label-md text-light-ink dark:text-dark-ink">FloodGuard_v2.4.1.apk</span>
+      <span class="text-body-sm text-light-muted dark:text-dark-muted">APK package ready for Android (14.2 MB).</span>
+    </div>
+  </div>
+
+  <script data-stitch-original-script="0b6c092b636710ff===../../images/tile_roof_sensor.jpg|||2135533477737d2d===../../images/tile_esp32_board.jpg|||7b26048d6e4d6ee0===../../images/tile_river_gauge.jpg|||47544400fc011cbf===../../images/tile_android_alert.jpg|||47544400fc011cbf===../../images/tile_android_alert.jpg|||b2d072e1bdac3e28===../../images/tile_drain_channel.jpg|||0ec1284a7d92057e===../../images/tile_storm_clouds.jpg|||21e5b8046d159229===../../images/flood_sensor_expand.jpg|||2135533477737d2d===../../images/tile_esp32_board.jpg|||47544400fc011cbf===../../images/tile_android_alert.jpg|||7b26048d6e4d6ee0===../../images/tile_river_gauge.jpg|||0ec1284a7d92057e===../../images/tile_storm_clouds.jpg">
+    // Populate animated sound-wave bars
+    const wave = document.getElementById('hero-sound-wave');
+    if (wave) {
+      for (let i = 0; i < 20; i++) {
+        const bar = document.createElement('i');
+        bar.style.animationDelay = `${-((i * 37) % 13) / 10}s`;
+        bar.style.animationDuration = `${1 + ((i * 7) % 5) / 10}s`;
+        wave.appendChild(bar);
+      }
+    }
+
+    // ShapeGrid Background Engine (React Bits ShapeGrid JavaScript + CSS port)
+    const shapeGrid = (() => {
+      const container = document.getElementById('shape-grid-bg');
+      const canvas = document.getElementById('shape-grid-canvas');
+      if (!container || !canvas) return null;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+
+      const DIRECTIONS = {
+        right: [1, 0],
+        left: [-1, 0],
+        up: [0, -1],
+        down: [0, 1],
+        diagonal: [Math.SQRT1_2, -Math.SQRT1_2],
+        none: [0, 0]
+      };
+      const OFFSET = 32768;
+      const MAX_PIXELS = 8e6;
+      const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
+      const smoothstep = (e0, e1, v) => {
+        const t = clamp((v - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const smootherstep = t => t * t * t * (t * (t * 6 - 15) + 10);
+      const hash = (i, j) => {
+        const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+        return s - Math.floor(s);
+      };
+      const keyOf = (i, j) => (i + OFFSET) * 65536 + (j + OFFSET);
+
+      const settings = {
+        shape: 'square',
+        cellSize: 40,
+        lineWidth: 1,
+        direction: 'diagonal',
+        speed: 0.5,
+        lineColor: 'rgba(28, 27, 25, 0.08)',
+        hoverColor: '#2563EB',
+        hoverFillColor: '#2563EB',
+        fillOpacity: 0.14,
+        radius: 1.5,
+        trail: 0.6,
+        glow: 0.35,
+        twinkle: 0.12,
+        fade: 1,
+        clickCascade: true,
+        intro: true,
+        opacity: 1
+      };
+
+      const fadeMask = amount => {
+        if (amount <= 0) return 'none';
+        const edge = amount * 26;
+        const stops = [];
+        for (let k = 0; k <= 8; k++) {
+          const t = k / 8;
+          stops.push(`rgba(0, 0, 0, ${smootherstep(t).toFixed(3)}) ${(t * edge).toFixed(2)}%`);
+        }
+        const inner = stops.join(', ');
+        const outer = [...stops]
+          .reverse()
+          .map(stop => stop.replace(/ ([\d.]+)%$/, (_, val) => ` ${(100 - parseFloat(val)).toFixed(2)}%`))
+          .join(', ');
+        const axis = dir => `linear-gradient(${dir}, ${inner}, ${outer})`;
+        return `${axis('to right')}, ${axis('to bottom')}`;
+      };
+
+      const mask = fadeMask(settings.fade);
+      if (mask !== 'none') {
+        container.style.maskImage = mask;
+        container.style.webkitMaskImage = mask;
+        container.style.maskComposite = 'intersect';
+        container.style.webkitMaskComposite = 'source-in';
+      }
+
+      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const state = {
+        raf: 0,
+        last: 0,
+        time: 0,
+        width: 1,
+        height: 1,
+        ratio: 1,
+        offsetX: 0,
+        offsetY: 0,
+        startedAt: 0,
+        inside: false,
+        pointerX: 0,
+        pointerY: 0,
+        spotX: 0,
+        spotY: 0,
+        spotVX: 0,
+        spotVY: 0,
+        spotPower: 0,
+        lit: new Map(),
+        cascades: []
+      };
+
+      const resize = () => {
+        const width = Math.max(1, container.clientWidth);
+        const height = Math.max(1, container.clientHeight);
+        let ratio = Math.min(window.devicePixelRatio || 1, 2);
+        if (width * height * ratio * ratio > MAX_PIXELS) {
+          ratio *= Math.sqrt(MAX_PIXELS / (width * height * ratio * ratio));
+        }
+        state.width = width;
+        state.height = height;
+        state.ratio = ratio;
+        canvas.width = Math.max(1, Math.round(width * ratio));
+        canvas.height = Math.max(1, Math.round(height * ratio));
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+      };
+
+      const illuminate = dt => {
+        const decay = Math.exp(-dt / settings.trail);
+        for (const [k, v] of state.lit) {
+          const next = v * decay;
+          if (next < 0.004) state.lit.delete(k);
+          else state.lit.set(k, next);
+        }
+        if (state.spotPower < 0.01) return;
+        const size = settings.cellSize;
+        const wx = state.spotX + state.offsetX;
+        const wy = state.spotY + state.offsetY;
+        const reach = Math.max(settings.radius, 0.5) * size;
+        const hi = Math.floor(wx / size);
+        const hj = Math.floor(wy / size);
+        const span = Math.ceil(reach / size) + 2;
+        for (let i = hi - span; i <= hi + span; i++) {
+          for (let j = hj - span; j <= hj + span; j++) {
+            const cx = (i + 0.5) * size;
+            const cy = (j + 0.5) * size;
+            const dist = Math.hypot(cx - wx, cy - wy);
+            let val = smoothstep(reach, reach * 0.15, dist);
+            if (i === hi && j === hj) val = Math.max(val, 1);
+            val *= state.spotPower;
+            if (val <= 0.004) continue;
+            const key = keyOf(i, j);
+            if (val > (state.lit.get(key) ?? 0)) state.lit.set(key, val);
+          }
+        }
+      };
+
+      const cascadeAt = (x, y) => {
+        let value = 0;
+        for (const c of state.cascades) {
+          const ring = Math.round(Math.hypot(x - c.x, y - c.y) / settings.cellSize);
+          const local = state.time - c.time - ring * 0.055;
+          if (local < 0) continue;
+          const pulse = Math.exp(-((local / 0.085) ** 2)) * c.power * Math.max(0, 1 - ring / c.reach);
+          if (pulse > value) value = pulse;
+        }
+        return value;
+      };
+
+      const draw = () => {
+        const size = settings.cellSize;
+        const { width, height, ratio } = state;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+        const i0 = Math.floor((state.offsetX - size) / size) - 1;
+        const i1 = Math.ceil((state.offsetX + width + size) / size) + 1;
+        const j0 = Math.floor((state.offsetY - size) / size) - 1;
+        const j1 = Math.ceil((state.offsetY + height + size) / size) + 1;
+
+        ctx.lineWidth = settings.lineWidth;
+        ctx.strokeStyle = settings.lineColor;
+        ctx.beginPath();
+        for (let i = i0; i <= i1; i++) {
+          const x = i * size - state.offsetX;
+          ctx.moveTo(x, -size);
+          ctx.lineTo(x, height + size);
+        }
+        for (let j = j0; j <= j1; j++) {
+          const y = j * size - state.offsetY;
+          ctx.moveTo(-size, y);
+          ctx.lineTo(width + size, y);
+        }
+        ctx.stroke();
+
+        const elapsed = state.time - state.startedAt;
+        const reach = Math.hypot(width, height) / 2;
+        const introRadius = settings.intro && !reduce ? elapsed * reach * 1.8 : Infinity;
+        const originX = width / 2;
+        const originY = height / 2;
+        const centerX = originX + state.offsetX;
+        const centerY = originY + state.offsetY;
+
+        for (let i = i0; i <= i1; i++) {
+          for (let j = j0; j <= j1; j++) {
+            const cx = (i + 0.5) * size;
+            const cy = (j + 0.5) * size;
+            let value = state.lit.get(keyOf(i, j)) ?? 0;
+            if (state.cascades.length) {
+              value = Math.max(value, cascadeAt(cx, cy));
+            }
+            if (settings.twinkle > 0 && !reduce) {
+              const seed = hash(i, j);
+              const w = Math.sin(state.time * (0.35 + seed * 0.5) + seed * 40);
+              value = Math.max(value, settings.twinkle * 0.7 * Math.max(0, w) ** 18);
+            }
+            if (introRadius !== Infinity) {
+              const front = introRadius - Math.hypot(cx - centerX, cy - centerY);
+              if (front < 0) continue;
+              value = Math.max(value, Math.exp(-((front / (size * 1.4)) ** 2)) * 0.85);
+            }
+            if (value <= 0.01) continue;
+            const x = cx - state.offsetX - size / 2;
+            const y = cy - state.offsetY - size / 2;
+            if (settings.fillOpacity > 0) {
+              ctx.globalAlpha = Math.min(1, value) * settings.fillOpacity;
+              ctx.fillStyle = settings.hoverFillColor;
+              ctx.fillRect(x, y, size, size);
+            }
+            ctx.globalAlpha = Math.min(1, value) * 0.85;
+            if (settings.glow > 0) {
+              ctx.shadowColor = settings.hoverColor;
+              ctx.shadowBlur = settings.glow * 14 * value;
+            }
+            ctx.strokeStyle = settings.hoverColor;
+            ctx.lineWidth = settings.lineWidth;
+            ctx.strokeRect(x, y, size, size);
+            ctx.shadowBlur = 0;
+          }
+        }
+        ctx.globalAlpha = 1;
+      };
+
+      const frame = now => {
+        const dt = state.last ? Math.min(0.05, (now - state.last) / 1000) : 1 / 60;
+        state.last = now;
+        resize();
+        state.time += dt;
+        if (!reduce) {
+          const [dx, dy] = DIRECTIONS[settings.direction];
+          state.offsetX -= dx * settings.speed * 60 * dt;
+          state.offsetY -= dy * settings.speed * 60 * dt;
+        }
+        const want = state.inside ? 1 : 0;
+        state.spotPower += (want - state.spotPower) * (1 - Math.exp(-(want ? 10 : 5) * dt));
+        const stiffness = 220;
+        const damping = 2 * Math.sqrt(stiffness) * 0.85;
+        state.spotVX += (stiffness * (state.pointerX - state.spotX) - damping * state.spotVX) * dt;
+        state.spotVY += (stiffness * (state.pointerY - state.spotY) - damping * state.spotVY) * dt;
+        state.spotX += state.spotVX * dt;
+        state.spotY += state.spotVY * dt;
+        illuminate(dt);
+        state.cascades = state.cascades.filter(c => state.time - c.time < c.reach * 0.055 + 0.4);
+        draw();
+        state.raf = requestAnimationFrame(frame);
+      };
+
+      window.addEventListener('pointermove', e => {
+        state.inside = true;
+        if (state.spotPower < 0.02) {
+          state.spotX = e.clientX;
+          state.spotY = e.clientY;
+        }
+        state.pointerX = e.clientX;
+        state.pointerY = e.clientY;
+      }, { passive: true });
+
+      window.addEventListener('pointerdown', e => {
+        if (!settings.clickCascade) return;
+        state.cascades.push({
+          x: e.clientX + state.offsetX,
+          y: e.clientY + state.offsetY,
+          time: state.time,
+          power: 1,
+          reach: Math.hypot(state.width, state.height) / settings.cellSize
+        });
+        if (state.cascades.length > 6) state.cascades.shift();
+      }, { passive: true });
+
+      document.documentElement.addEventListener('pointerleave', () => { state.inside = false; });
+      window.addEventListener('resize', resize);
+
+      resize();
+      state.raf = requestAnimationFrame(frame);
+
+      return {
+        setTheme(isDark) {
+          settings.lineColor = isDark ? '#2a2734' : 'rgba(28, 27, 25, 0.08)';
+          settings.hoverColor = isDark ? '#60A5FA' : '#2563EB';
+          settings.hoverFillColor = '#2563EB';
+          settings.fillOpacity = isDark ? 0.18 : 0.14;
+        }
+      };
+    })();
+
+    // Light / Dark Mode Toggle
+    const htmlEl = document.documentElement;
+    const themeBtn = document.getElementById('theme-toggle-btn');
+    const themeIcon = document.getElementById('theme-toggle-icon');
+
+    themeBtn.addEventListener('click', () => {
+      const isDark = htmlEl.classList.toggle('dark');
+      themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      if (shapeGrid) shapeGrid.setTheme(isDark);
+    });
+
+    // Hero Phone Bluetooth Toggle
+    let heroBtActive = true;
+    let currentHeroLevel = 'SAFE';
+    function toggleHeroBluetooth() {
+      heroBtActive = !heroBtActive;
+      const dot = document.getElementById('hero-phone-bt-dot');
+      const ping = document.getElementById('hero-phone-bt-ping');
+      const text = document.getElementById('hero-phone-bt-text');
+      const label = document.getElementById('hero-phone-bt-label');
+      if (heroBtActive) {
+        dot.className = 'relative inline-flex w-1.5 h-1.5 rounded-full bg-safe-bright';
+        if (ping) ping.classList.remove('hidden');
+        text.textContent = 'Active';
+        label.textContent = 'Stop Bluetooth Service';
+      } else {
+        dot.className = 'relative inline-flex w-1.5 h-1.5 rounded-full bg-light-muted';
+        if (ping) ping.classList.add('hidden');
+        text.textContent = 'Stopped';
+        label.textContent = 'Start Bluetooth Service';
+      }
+    }
+
+    // Hero Phone Alert Simulation Buttons
+    function setHeroPhoneAlert(level) {
+      currentHeroLevel = level;
+      const box = document.getElementById('hero-phone-status-box');
+      const title = document.getElementById('hero-phone-status-title');
+      const desc = document.getElementById('hero-phone-status-desc');
+      const roof = document.getElementById('hero-phone-roof-val');
+      const land = document.getElementById('hero-phone-land-val');
+      const roofBar = document.getElementById('hero-phone-roof-bar');
+      const landBar = document.getElementById('hero-phone-land-bar');
+
+      box.classList.remove('border-safe', 'border-watch', 'border-danger');
+      title.classList.remove('text-safe', 'dark:text-safe-bright', 'text-watch', 'text-danger');
+      if (roofBar) roofBar.classList.remove('bg-safe', 'dark:bg-safe-bright', 'bg-watch', 'bg-danger');
+      if (landBar) landBar.classList.remove('bg-safe', 'dark:bg-safe-bright', 'bg-watch', 'bg-danger');
+
+      if (level === 'SAFE') {
+        box.classList.add('border-safe');
+        title.classList.add('text-safe', 'dark:text-safe-bright');
+        title.textContent = 'SAFE';
+        desc.textContent = 'All water level sensors reporting normal parameters.';
+        roof.textContent = '12.4 cm';
+        land.textContent = '18.2 cm';
+        if (roofBar) { roofBar.classList.add('bg-safe', 'dark:bg-safe-bright'); roofBar.style.width = '24%'; }
+        if (landBar) { landBar.classList.add('bg-safe', 'dark:bg-safe-bright'); landBar.style.width = '32%'; }
+      } else if (level === 'WATCH') {
+        box.classList.add('border-watch');
+        title.classList.add('text-watch');
+        title.textContent = 'WATCH';
+        desc.textContent = 'Water level is rising — keep an eye on it and prepare for flood.';
+        roof.textContent = '42.0 cm';
+        land.textContent = '68.5 cm';
+        if (roofBar) { roofBar.classList.add('bg-watch'); roofBar.style.width = '58%'; }
+        if (landBar) { landBar.classList.add('bg-watch'); landBar.style.width = '68%'; }
+      } else {
+        box.classList.add('border-danger');
+        title.classList.add('text-danger');
+        title.textContent = 'EVACUATE';
+        desc.textContent = 'Very high chances for flood — evacuate to higher altitudes.';
+        roof.textContent = '118.0 cm';
+        land.textContent = '145.6 cm';
+        if (roofBar) { roofBar.classList.add('bg-danger'); roofBar.style.width = '92%'; }
+        if (landBar) { landBar.classList.add('bg-danger'); landBar.style.width = '96%'; }
+      }
+    }
+
+    // Hero Trio 3D Pointer Parallax + Live Micro-Telemetry Heartbeat
+    (function initHeroTrioAnimation() {
+      const stage = document.getElementById('hero-trio-stage');
+      if (!stage) return;
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const layers = stage.querySelectorAll('.hero-trio-parallax');
+
+      if (!reduceMotion && layers.length) {
+        stage.addEventListener('pointermove', (e) => {
+          const rect = stage.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) return;
+          const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+          const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+          layers.forEach((el) => {
+            const depth = parseFloat(el.dataset.depth || '1');
+            const tx = (nx * 14 * depth).toFixed(1);
+            const ty = (ny * 10 * depth).toFixed(1);
+            const ry = (nx * 5 * depth).toFixed(2);
+            const rx = (-ny * 4 * depth).toFixed(2);
+            el.style.transform = `perspective(1100px) translate3d(${tx}px, ${ty}px, 0) rotateX(${rx}deg) rotateY(${ry}deg)`;
+          });
+        }, { passive: true });
+
+        stage.addEventListener('pointerleave', () => {
+          layers.forEach((el) => {
+            el.style.transform = '';
+          });
+        });
+      }
+
+      // Live ESP32 micro-telemetry heartbeat
+      const samples = [
+        { roof: '12.4 cm', land: '18.2 cm', rPct: '24%', lPct: '32%', rssi: 'RSSI -58 dBm' },
+        { roof: '12.5 cm', land: '18.1 cm', rPct: '25%', lPct: '31%', rssi: 'RSSI -56 dBm' },
+        { roof: '12.3 cm', land: '18.3 cm', rPct: '23%', lPct: '33%', rssi: 'RSSI -59 dBm' },
+        { roof: '12.4 cm', land: '18.4 cm', rPct: '24%', lPct: '34%', rssi: 'RSSI -57 dBm' }
+      ];
+      let sampleIdx = 0;
+      let heroVisible = true;
+      new IntersectionObserver((entries) => {
+        heroVisible = entries[0]?.isIntersecting ?? true;
+      }, { threshold: 0 }).observe(stage);
+
+      setInterval(() => {
+        if (!heroVisible || !heroBtActive || currentHeroLevel !== 'SAFE' || reduceMotion) return;
+        sampleIdx = (sampleIdx + 1) % samples.length;
+        const s = samples[sampleIdx];
+        const roofEl = document.getElementById('hero-phone-roof-val');
+        const landEl = document.getElementById('hero-phone-land-val');
+        const roofBar = document.getElementById('hero-phone-roof-bar');
+        const landBar = document.getElementById('hero-phone-land-bar');
+        const darkRoof = document.getElementById('hero-dark-roof-val');
+        const darkLand = document.getElementById('hero-dark-land-val');
+        const chipRoof = document.getElementById('hero-chip-roof');
+        const chipRssi = document.getElementById('hero-chip-rssi');
+
+        if (roofEl) roofEl.textContent = s.roof;
+        if (landEl) landEl.textContent = s.land;
+        if (roofBar) roofBar.style.width = s.rPct;
+        if (landBar) landBar.style.width = s.lPct;
+        if (darkRoof) darkRoof.textContent = s.roof;
+        if (darkLand) darkLand.textContent = s.land;
+        if (chipRoof) chipRoof.textContent = 'Roof: ' + s.roof;
+        if (chipRssi) chipRssi.textContent = s.rssi;
+      }, 2400);
+    })();
+
+    // Interactive How-It-Works Steps
+    const stepData = [
+      {
+        tag: 'STEP 1 · BLUETOOTH SERVICE',
+        icon: 'bluetooth_connected',
+        title: 'Connected to FloodGuard_ESP32',
+        desc: 'Live RSSI -58 dBm telemetry streaming with zero cloud latency.'
+      },
+      {
+        tag: 'STEP 2 · DUAL SENSORS',
+        icon: 'sensors',
+        title: 'Roof: 12.4 cm · Land: 18.2 cm',
+        desc: 'Both water-level sensors report normal parameters with live progress bars.'
+      },
+      {
+        tag: 'STEP 3 · TTS & GUIDANCE',
+        icon: 'campaign',
+        title: 'Instant Voice & Action Guidance',
+        desc: 'Safe, Watch, and Evacuate triggers play TTS audio and display clear instructions.'
+      }
+    ];
+
+    function selectStep(idx) {
+      [0, 1, 2].forEach((i) => {
+        const el = document.getElementById('step-' + i);
+        el.classList.remove('border-brand-blue', 'border-light-border', 'dark:border-dark-border');
+        if (i === idx) {
+          el.classList.add('border-brand-blue');
+        } else {
+          el.classList.add('border-light-border', 'dark:border-dark-border');
+        }
+      });
+      const d = stepData[idx];
+      document.getElementById('stage-tag').textContent = d.tag;
+      document.getElementById('stage-icon').textContent = d.icon;
+      document.getElementById('stage-title').textContent = d.title;
+      document.getElementById('stage-desc').textContent = d.desc;
+    }
+
+    // APK Download Modal + Toast
+    let toastTimer;
+    function triggerApkDownload() {
+      document.getElementById('apk-modal').classList.remove('hidden');
+    }
+    function closeApkModal() {
+      document.getElementById('apk-modal').classList.add('hidden');
+    }
+    function confirmApkReady() {
+      closeApkModal();
+      const toast = document.getElementById('download-toast');
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 4000);
+    }
+
+    // Mobile & Tablet Navigation Menu
+    function toggleMobileMenu() {
+      const panel = document.getElementById('mobile-menu-panel');
+      if (panel) panel.classList.toggle('hidden');
+    }
+    function closeMobileMenu() {
+      const panel = document.getElementById('mobile-menu-panel');
+      if (panel) panel.classList.add('hidden');
+    }
+
+    // GridMotion (Vanilla JS port of React Bits GridMotion)
+    (function initGridMotion() {
+      const container = document.getElementById('grid-motion-wall');
+      const plane = document.getElementById('grid-motion-plane');
+      if (!container || !plane) return;
+
+      const items = [
+        { tag: 'ROOF SENSOR', title: '12.4 cm', sub: 'Normal drainage flow', tone: 'safe', img: 'https://lh3.googleusercontent.com/aida/ALJJyrDBX5VQKdt531O5RLJpbQ6Hbz2YVTmgQiQgzUjNfV3LTaKREZzsHSfKBb713w2UW8kFglaGdr0Srnb5OOUCAOChNp9LVVtEVGtnS1C-bevdv1ouBXT6ycoASZJ5Blr9yF8N50PLgGn-67nPNVuT2uhUZgCeHfoLi42aim3MCKorBnnoiSzcTWFEeAR-5_J7z9D9GNlmmI-xIjqkp5BU1joPkn5CqxFKmkCCyPO76N_mjix7AP_WCmG8TIcr' },
+        { tag: 'BLUETOOTH', title: 'FloodGuard_ESP32', sub: 'RSSI -58 dBm · Connected', tone: 'blue', img: 'https://lh3.googleusercontent.com/aida/ALJJyrDDYRJFw9QvoN00P2jdOKbM2Kh_fkybjT7wvRyl1rnBhVi8GYEXALn2GMOlJC8lbo5p9GWaX-QE8R_BP1J7_Wu4fUYycppMkwH3GoP-FTD4_ZHRiriOhz6_qYitYhYq-ajVxpG_BazbSx5147xYp3DQ_5mLIK65FGlquEUPPKNvPGqw5SlVzkG1OLA891zcrg1va2Yz2pcsjtRkRWtLHgcYIF_1lS7nxQ6LtvJwWhq9W13ZlI7IyQGwaSOy' },
+        { tag: 'LAND LEVEL', title: '18.2 cm', sub: 'Stable ground reading', tone: 'safe', img: 'https://lh3.googleusercontent.com/aida/ALJJyrAB5jEy8g66UeGMCMeidGZykdt67lFzCk38DcJIebRXisNuCAgFD8K_PZ2qGMBQbVUR1GzkOEc9KFx9oVYhHQ2_PdkrUJKv5RzUm2lGmQZC-aIOlOqLP9986iRDTFlbRKYaYWLsXMZ-ehJf2Efh1W1ANNsVLqHeYLdaub21XBCyqFILXkEeNFHIkvifdgxp0eDxdPl1wvU6H2txo-7jxhz9hoCrJOwRGjSpMnxIFpOyBcd8lXrvypplpPUq' },
+        { tag: 'ALERT STATE', title: 'SAFE', sub: 'Water levels normal — continue work', tone: 'safe', img: 'https://lh3.googleusercontent.com/aida/ALJJyrCa8qhujsF-4ZiCVGA-l63Sh36xwGfa3R9AwQ7QtkudjrFQzvaXIZ05ZVc5KGWa1HJWBuVVeyrQ1M79KsXKeWWlOKwWUrzriUfem93FHIOrqBJ3aaTOAwpp_GX7rTHkINAfArJmzketR8OGAfBjmnyXFIipH9HIpIFjgF3vhdxaC9PesQQ4DMJZfiolvcHk64MB-tsZwRfhIKvNVmdE8ry_KUwRbuPCc0EoY1H15a2qPNoJ6E3r9ItOuQ03vM0' },
+        { tag: 'VOICE TTS', title: '0.2s Latency', sub: 'Offline Android speech engine', tone: 'blue', img: 'https://lh3.googleusercontent.com/aida/ALJJyrCa8qhujsF-4ZiCVGA-l63Sh36xwGfa3R9AwQ7QtkudjrFQzvaXIZ05ZVc5KGWa1HJWBuVVeyrQ1M79KsXKeWWlOKwWUrzriUfem93FHIOrqBJ3aaTOAwpp_GX7rTHkINAfArJmzketR8OGAfBjmnyXFIipH9HIpIFjgF3vhdxaC9PesQQ4DMJZfiolvcHk64MB-tsZwRfhIKvNVmdE8ry_KUwRbuPCc0EoY1H15a2qPNoJ6E3r9ItOuQ03vM0' },
+        { tag: 'WATCH RULE', title: 'Water Rising', sub: 'Prepare supplies & monitor channel', tone: 'watch', img: 'https://lh3.googleusercontent.com/aida/ALJJyrBRexKyGQ21PqBg6ZqTR7RBEp9yBNmfpGTBzHjHAeVJOraAdzM_tUoEPslRfsvcRkv0Rev3SfexlIJqbna5ApBecips5clr8PywGm-TRLYMnDIF8N_ztLMyJr7KjrIfexu1mG0hb6LIcfUb0zTjsbfDBxrZpVWfsUro9lNApSoRfTFrm7K3_LH-XiGO-_4wQejNNVek5XFUWRbiE97SraVPq87xqD0FBpPvCNMfDYceU6xzmcv7C7xJoTQD9Io' },
+        { tag: 'EVACUATE', title: 'High Flood Risk', sub: 'Move to higher altitude immediately', tone: 'danger', img: 'https://lh3.googleusercontent.com/aida/ALJJyrA5m4Kajbtve1IhQbuPPQ82SFBMceX5QSkutmXsm1IL9J5NzE4e0qypVEdL1tn4I-YZmQVoSASWVK8VdDWMCWqRjecqln99ubcvBnFs9BytmDSYMjCN-7JmTvZO6LCF8hUIipKFlEyE084rarhu0tHa5kgdjxI8gfy7q09c-zM2RDN9R6OAWsFd3h5lAYCKz0tTFJRxeMa48bzimPNfRVnvVQ78exiKT-gujSmrv3GPhbA4aPia6nDtgU0zHQ' },
+        { tag: 'TELEMETRY', title: '100% Offline', sub: 'Zero Wi-Fi or cellular dependency', tone: 'blue', img: 'https://lh3.googleusercontent.com/aida/ALJJyrBronZyIPyaKzaqbyTWIJVHLgGq7jkJea5617JwT0HHJs667U9JwrzvlyAx0UJhX9TcNctl0YL8S9B1m5HP6lr_OkLmB0DTeZ3XwxGSwsvCHPCxiRc4y0dRG2e-eLUSHu5KvcLTGq7mgIaqYdLRXJaqoWA3njomydm8jtUG4FBuiQFAxIkjlF3ZVkqjcfEioZF5ieC_J0x9BxjV4KPA7RU7Hfw0DP4tBC6JwPU-adlaoPhXUgHWiFRnn_mnpFye' },
+        { tag: 'PAYLOAD', title: '2.4 Hz Stream', sub: 'Continuous dual-channel packets', tone: 'safe', img: 'https://lh3.googleusercontent.com/aida/ALJJyrDDYRJFw9QvoN00P2jdOKbM2Kh_fkybjT7wvRyl1rnBhVi8GYEXALn2GMOlJC8lbo5p9GWaX-QE8R_BP1J7_Wu4fUYycppMkwH3GoP-FTD4_ZHRiriOhz6_qYitYhYq-ajVxpG_BazbSx5147xYp3DQ_5mLIK65FGlquEUPPKNvPGqw5SlVzkG1OLA891zcrg1va2Yz2pcsjtRkRWtLHgcYIF_1lS7nxQ6LtvJwWhq9W13ZlI7IyQGwaSOy' },
+        { tag: 'APK BUILD', title: 'v2.4.1 Android', sub: 'Material 3 · Light & Dark mode', tone: 'blue', img: 'https://lh3.googleusercontent.com/aida/ALJJyrCa8qhujsF-4ZiCVGA-l63Sh36xwGfa3R9AwQ7QtkudjrFQzvaXIZ05ZVc5KGWa1HJWBuVVeyrQ1M79KsXKeWWlOKwWUrzriUfem93FHIOrqBJ3aaTOAwpp_GX7rTHkINAfArJmzketR8OGAfBjmnyXFIipH9HIpIFjgF3vhdxaC9PesQQ4DMJZfiolvcHk64MB-tsZwRfhIKvNVmdE8ry_KUwRbuPCc0EoY1H15a2qPNoJ6E3r9ItOuQ03vM0' },
+        { tag: 'THRESHOLD', title: '45.0 cm Watch', sub: 'Auto-escalates on rapid rise', tone: 'watch', img: 'https://lh3.googleusercontent.com/aida/ALJJyrAB5jEy8g66UeGMCMeidGZykdt67lFzCk38DcJIebRXisNuCAgFD8K_PZ2qGMBQbVUR1GzkOEc9KFx9oVYhHQ2_PdkrUJKv5RzUm2lGmQZC-aIOlOqLP9986iRDTFlbRKYaYWLsXMZ-ehJf2Efh1W1ANNsVLqHeYLdaub21XBCyqFILXkEeNFHIkvifdgxp0eDxdPl1wvU6H2txo-7jxhz9hoCrJOwRGjSpMnxIFpOyBcd8lXrvypplpPUq' },
+        { tag: 'SIREN + TTS', title: 'Critical Alert', sub: 'Overrides silent mode on Evacuate', tone: 'danger', img: 'https://lh3.googleusercontent.com/aida/ALJJyrA5m4Kajbtve1IhQbuPPQ82SFBMceX5QSkutmXsm1IL9J5NzE4e0qypVEdL1tn4I-YZmQVoSASWVK8VdDWMCWqRjecqln99ubcvBnFs9BytmDSYMjCN-7JmTvZO6LCF8hUIipKFlEyE084rarhu0tHa5kgdjxI8gfy7q09c-zM2RDN9R6OAWsFd3h5lAYCKz0tTFJRxeMa48bzimPNfRVnvVQ78exiKT-gujSmrv3GPhbA4aPia6nDtgU0zHQ' }
+      ];
+
+      const rows = 4;
+      const aspectRatio = 1.33;
+      const gap = 16;
+      const radius = 14;
+      const angle = -12;
+      const tilt = 0;
+      const speed = 24;
+      const direction = 'alternate';
+      const parallax = 0.5;
+      const spotlight = 0.6;
+      const dim = 0.35;
+      const fade = 0.5;
+
+      const toneStyles = {
+        safe: 'border-emerald-400/50 bg-emerald-950/75 text-emerald-200',
+        watch: 'border-amber-400/50 bg-amber-950/75 text-amber-200',
+        danger: 'border-rose-400/50 bg-rose-950/75 text-rose-200',
+        blue: 'border-blue-400/50 bg-blue-950/75 text-blue-200'
+      };
+
+      const ROW_PADDING = 4;
+      const OVERSCAN = 1.3;
+      const SMOOTH_TAU = 0.25;
+      const SPOT_SMOOTH_TAU = 0.14;
+      const BASE_PARALLAX = 28;
+      const MAX_TILT = 8;
+
+      const rowDirections = Array.from({ length: rows }, (_, i) => {
+        if (direction === 'left') return -1;
+        if (direction === 'right') return 1;
+        return i % 2 === 0 ? -1 : 1;
+      });
+
+      const pointer = { x: 0, y: 0, inside: false, spotX: 0.5, spotY: 0.5 };
+      const smooth = { x: 0, y: 0, spotX: 0.5, spotY: 0.5, spotAmt: 0 };
+      const rowOffsets = new Array(rows).fill(0);
+
+      let layout = {
+        planeW: 0, planeH: 0, tileW: 0, tileH: 0, rowStep: 0, stride: 0, cols: 0, ready: false
+      };
+
+      function buildMask() {
+        if (fade <= 0) return null;
+        const inset = (fade * 30).toFixed(2);
+        const outer = 'rgba(0,0,0,0)';
+        const inner = 'rgba(0,0,0,1)';
+        const hGrad = `linear-gradient(to right, ${outer} 0%, ${inner} ${inset}%, ${inner} ${(100 - Number(inset)).toFixed(2)}%, ${outer} 100%)`;
+        const vGrad = `linear-gradient(to bottom, ${outer} 0%, ${inner} ${inset}%, ${inner} ${(100 - Number(inset)).toFixed(2)}%, ${outer} 100%)`;
+        return `${hGrad}, ${vGrad}`;
+      }
+
+      const maskStr = buildMask();
+      if (maskStr) {
+        container.style.maskImage = maskStr;
+        container.style.webkitMaskImage = maskStr;
+        container.style.maskComposite = 'intersect';
+        container.style.webkitMaskComposite = 'source-in';
+      }
+
+      function computeLayout() {
+        const rect = container.getBoundingClientRect();
+        const width = rect.width;
+        const height = rect.height;
+        if (width <= 0 || height <= 0) return;
+
+        const rad = (Math.abs(angle) * Math.PI) / 180;
+        const c = Math.cos(rad);
+        const s = Math.sin(rad);
+        const spanW = width * c + height * s;
+        const spanH = width * s + height * c;
+        const pad = parallax * BASE_PARALLAX * 2;
+        const planeW = spanW * OVERSCAN + pad;
+        const planeH = spanH * OVERSCAN + pad;
+
+        const totalGap = gap * Math.max(0, rows - 1);
+        const tileH = Math.max(40, (planeH - totalGap) / rows);
+        const tileW = Math.max(40, tileH * aspectRatio);
+        const rowStep = tileH + gap;
+        const stride = tileW + gap;
+        const cols = Math.max(2, Math.ceil(planeW / stride) + 2);
+
+        layout = { planeW, planeH, tileW, tileH, rowStep, stride, cols, ready: true };
+
+        plane.style.width = `${planeW}px`;
+        plane.style.height = `${planeH}px`;
+        plane.style.setProperty('--gm-gap', `${gap}px`);
+        plane.style.setProperty('--gm-radius', `${radius}px`);
+        plane.style.setProperty('--gm-dim', String(dim));
+        plane.style.opacity = '1';
+
+        const totalTilesPerRow = cols + ROW_PADDING;
+        plane.innerHTML = '';
+
+        for (let r = 0; r < rows; r++) {
+          const rowEl = document.createElement('div');
+          rowEl.className = 'grid-motion__row';
+          rowEl.style.top = `${r * rowStep}px`;
+          rowEl.style.height = `${tileH}px`;
+          rowEl.dataset.rowIndex = String(r);
+
+          for (let col = 0; col < totalTilesPerRow; col++) {
+            const item = items[(r * 5 + col) % items.length];
+            const tile = document.createElement('div');
+            tile.className = 'grid-motion__tile relative overflow-hidden bg-charcoal-2 border border-dark-border';
+            tile.style.width = `${tileW}px`;
+            tile.style.height = `${tileH}px`;
+
+            const badgeCls = toneStyles[item.tone] || toneStyles.blue;
+            tile.innerHTML = `
+              <img src="${item.img}" alt="${item.title}" class="absolute inset-0 w-full h-full object-cover" loading="lazy" decoding="async" draggable="false" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/25" aria-hidden="true"></div>
+              <div class="relative z-10 w-full h-full p-3.5 flex flex-col justify-between text-left">
+                <span class="inline-block self-start px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border backdrop-blur-sm ${badgeCls}">${item.tag}</span>
+                <div>
+                  <div class="font-display text-sm sm:text-base font-semibold text-white leading-tight drop-shadow-sm">${item.title}</div>
+                  <div class="text-[11px] text-white/80 mt-0.5 line-clamp-2 drop-shadow-sm">${item.sub}</div>
+                </div>
+              </div>
+            `;
+            rowEl.appendChild(tile);
+          }
+          plane.appendChild(rowEl);
+        }
+      }
+
+      const ro = new ResizeObserver(() => computeLayout());
+      ro.observe(container);
+      computeLayout();
+
+      let inView = true;
+      const io = new IntersectionObserver((entries) => {
+        inView = entries[0]?.isIntersecting ?? true;
+      }, { threshold: 0 });
+      io.observe(container);
+
+      container.addEventListener('pointermove', (e) => {
+        const rect = container.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const sx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const sy = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        pointer.x = sx * 2 - 1;
+        pointer.y = sy * 2 - 1;
+        pointer.spotX = sx;
+        pointer.spotY = sy;
+        pointer.inside = true;
+      });
+      container.addEventListener('pointerleave', () => {
+        pointer.x = 0;
+        pointer.y = 0;
+        pointer.inside = false;
+      });
+
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let lastTime = 0;
+
+      function tick(now) {
+        requestAnimationFrame(tick);
+        if (!inView || !layout.ready) {
+          lastTime = now;
+          return;
+        }
+        const dt = lastTime === 0 ? 0 : Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        const factor = dt > 0 ? 1 - Math.exp(-dt / SMOOTH_TAU) : 0;
+        smooth.x += (pointer.x - smooth.x) * factor;
+        smooth.y += (pointer.y - smooth.y) * factor;
+
+        const spotFactor = dt > 0 ? 1 - Math.exp(-dt / SPOT_SMOOTH_TAU) : 0;
+        smooth.spotX += (pointer.spotX - smooth.spotX) * spotFactor;
+        smooth.spotY += (pointer.spotY - smooth.spotY) * spotFactor;
+        smooth.spotAmt += ((pointer.inside ? 1 : 0) - smooth.spotAmt) * spotFactor;
+
+        const shiftX = -smooth.x * parallax * BASE_PARALLAX;
+        const shiftY = -smooth.y * parallax * BASE_PARALLAX;
+        const tiltY = smooth.x * parallax * MAX_TILT;
+        const tiltX = tilt - smooth.y * parallax * MAX_TILT;
+        const persp = tilt !== 0 || parallax > 0 ? 'perspective(1100px) ' : '';
+
+        plane.style.transform = `${persp}translate3d(-50%, -50%, 0) translate3d(${shiftX.toFixed(2)}px, ${shiftY.toFixed(2)}px, 0) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) rotateZ(${angle}deg)`;
+
+        if (spotlight > 0) {
+          const dimNow = dim * (1 - smooth.spotAmt * spotlight);
+          plane.style.setProperty('--gm-dim', dimNow.toFixed(3));
+          const rad = (angle * Math.PI) / 180;
+          const cosA = Math.cos(rad);
+          const sinA = Math.sin(rad);
+          const rect = container.getBoundingClientRect();
+          const cx = (smooth.spotX - 0.5) * rect.width - shiftX;
+          const cy = (smooth.spotY - 0.5) * rect.height - shiftY;
+          const px = cx * cosA + cy * sinA + layout.planeW / 2;
+          const py = -cx * sinA + cy * cosA + layout.planeH / 2;
+          const radiusPx = Math.min(rect.width, rect.height) * 0.42;
+          const reveal = (smooth.spotAmt * spotlight * 0.85).toFixed(3);
+          plane.style.setProperty('--spot', `radial-gradient(${radiusPx.toFixed(1)}px circle at ${px.toFixed(1)}px ${py.toFixed(1)}px, rgba(0,0,0,0) 0%, rgba(0,0,0,${reveal}) 50%, rgba(0,0,0,0) 100%)`);
+        }
+
+        const effectiveSpeed = reducedMotion ? 0 : speed;
+        const rowEls = plane.children;
+        for (let r = 0; r < rows; r++) {
+          const rowEl = rowEls[r];
+          if (!rowEl) continue;
+          let off = rowOffsets[r] + rowDirections[r] * effectiveSpeed * dt;
+          if (layout.stride > 0) {
+            off = ((off % layout.stride) + layout.stride) % layout.stride;
+            if (off > 0) off -= layout.stride;
+          }
+          rowOffsets[r] = off;
+          rowEl.style.transform = `translate3d(${off.toFixed(2)}px, 0, 0)`;
+        }
+      }
+      requestAnimationFrame(tick);
+    })();
+
+    // ScrollExpand (Vanilla JS port of React Bits ScrollExpand)
+    (function initScrollExpand() {
+      const root = document.getElementById('scroll-expand-root');
+      const track = document.getElementById('scroll-expand-track');
+      const stage = document.getElementById('scroll-expand-stage');
+      const frame = document.getElementById('scroll-expand-frame');
+      const media = document.getElementById('scroll-expand-media');
+      const scrim = document.getElementById('scroll-expand-scrim');
+      const title = document.getElementById('scroll-expand-title');
+      const overlay = document.getElementById('scroll-expand-overlay');
+      if (!root || !track || !stage || !frame || !media) return;
+
+      const cfg = {
+        startWidth: 64,
+        startHeight: 72,
+        startRadius: 24,
+        endRadius: 0,
+        mediaZoom: 1.28,
+        scrollDistance: 0.9,
+        holdDistance: 0.2,
+        smoothing: 0.1,
+        overlayScrim: 0.5
+      };
+
+      const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+      const smoothstep = (e0, e1, x) => {
+        const t = clamp((x - e0) / (e1 - e0 || 1e-6), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let raf = 0;
+      let current = 0;
+      let target = 0;
+      let stageH = 0;
+      let running = false;
+
+      function applyProgress(p) {
+        const e = smoothstep(0, 1, p);
+        const w = cfg.startWidth + (100 - cfg.startWidth) * e;
+        const h = cfg.startHeight + (100 - cfg.startHeight) * e;
+        const ix = Math.max(0, (100 - w) / 2);
+        const iy = Math.max(0, (100 - h) / 2);
+        const r = cfg.startRadius + (cfg.endRadius - cfg.startRadius) * e;
+        frame.style.clipPath = `inset(${iy}% ${ix}% ${iy}% ${ix}% round ${r}px)`;
+        media.style.transform = `scale(${cfg.mediaZoom + (1 - cfg.mediaZoom) * e})`;
+        if (scrim) scrim.style.opacity = `${cfg.overlayScrim * e}`;
+        if (title) {
+          const out = smoothstep(0.35, 0.85, p);
+          title.style.opacity = `${1 - out}`;
+          title.style.transform = `translate3d(0, ${-28 * out}px, 0) scale(${1 + 0.06 * out})`;
+        }
+        if (overlay) {
+          const inn = smoothstep(0.65, 1, p);
+          overlay.style.opacity = `${inn}`;
+          overlay.style.transform = `translate3d(0, ${18 * (1 - inn)}px, 0)`;
+        }
+      }
+
+      function measure() {
+        stageH = Math.min(window.innerHeight || 720, 820);
+        if (stageH <= 0) return;
+        stage.style.height = `${stageH}px`;
+        track.style.height = `${stageH * (1 + cfg.scrollDistance + cfg.holdDistance)}px`;
+        const w = root.clientWidth || stageH;
+        stage.style.setProperty('--se-title-size', `${clamp(w * 0.07, 24, 78)}px`);
+      }
+
+      function readProgress() {
+        const span = stageH * Math.max(0.01, cfg.scrollDistance);
+        const top = track.getBoundingClientRect().top;
+        return clamp(-top / span, 0, 1);
+      }
+
+      function tick() {
+        const k = cfg.smoothing <= 0 ? 1 : 1 - Math.exp(-1 / (60 * cfg.smoothing));
+        current += (target - current) * k;
+        if (Math.abs(target - current) < 0.0004) {
+          current = target;
+          running = false;
+        }
+        applyProgress(current);
+        raf = running ? requestAnimationFrame(tick) : 0;
+      }
+
+      function onScroll() {
+        target = readProgress();
+        if (cfg.smoothing <= 0 || reduceMotion) {
+          current = target;
+          applyProgress(current);
+          return;
+        }
+        if (!running) {
+          running = true;
+          if (!raf) raf = requestAnimationFrame(tick);
+        }
+      }
+
+      function onResize() {
+        measure();
+        target = readProgress();
+        current = target;
+        applyProgress(current);
+      }
+
+      measure();
+      target = readProgress();
+      current = target;
+      applyProgress(current);
+
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', onResize);
+      new ResizeObserver(onResize).observe(root);
+    })();
+
+    // ScrollVelocity (Vanilla JS port of React Bits ScrollVelocity)
+    (function initScrollVelocity() {
+      const container = document.getElementById('scroll-velocity-root');
+      const band = document.getElementById('scroll-velocity-band');
+      if (!container || !band) return;
+
+      const smootherstep = t => t * t * t * (t * (t * 6 - 15) + 10);
+      const fadeSteps = Array.from({ length: 9 }, (_, i) => i / 8);
+      const fadeMask = `linear-gradient(to right, ${[
+        ...fadeSteps.map(t => `rgba(0, 0, 0, ${smootherstep(t).toFixed(3)}) ${(t * 12).toFixed(1)}%`),
+        ...fadeSteps.map(t => `rgba(0, 0, 0, ${smootherstep(1 - t).toFixed(3)}) ${(88 + t * 12).toFixed(1)}%`)
+      ].join(', ')})`;
+
+      container.style.maskImage = fadeMask;
+      container.style.webkitMaskImage = fadeMask;
+
+      const rowsConfig = [
+        { text: 'FLOODGUARD ESP32 · ROOF 12.4 CM · LAND 18.2 CM · BLE 5.0', baseVelocity: 65, outline: false },
+        { text: 'SAFE · WATCH · EVACUATE · OFFLINE VOICE TTS · ZERO CLOUD', baseVelocity: -65, outline: true }
+      ];
+      const numCopies = 6;
+      const skewWithVelocity = 12;
+      const scaleWithVelocity = 0.12;
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      let hovered = false;
+      band.addEventListener('pointerenter', () => { hovered = true; });
+      band.addEventListener('pointerleave', () => { hovered = false; });
+
+      let lastScrollY = window.scrollY;
+      let lastScrollT = performance.now();
+      let rawScrollVel = 0;
+      let smoothScrollVel = 0;
+
+      window.addEventListener('scroll', () => {
+        const now = performance.now();
+        const dy = window.scrollY - lastScrollY;
+        const dt = Math.max(8, now - lastScrollT) / 1000;
+        rawScrollVel = Math.max(-4000, Math.min(4000, dy / dt));
+        lastScrollY = window.scrollY;
+        lastScrollT = now;
+      }, { passive: true });
+
+      const rows = rowsConfig.map((cfg) => {
+        const parallax = document.createElement('div');
+        parallax.className = 'sv-parallax py-1';
+        parallax.style.cursor = 'grab';
+        parallax.style.touchAction = 'pan-y';
+
+        const scroller = document.createElement('div');
+        scroller.className = 'sv-scroller text-2xl sm:text-4xl md:text-5xl leading-none text-light-ink dark:text-dark-ink' + (cfg.outline ? ' sv-outline opacity-75' : '');
+
+        let firstSpan = null;
+        for (let i = 0; i < numCopies; i++) {
+          const span = document.createElement('span');
+          span.className = 'pr-8';
+          if (i > 0) span.setAttribute('aria-hidden', 'true');
+          span.textContent = cfg.text + ' · ';
+          scroller.appendChild(span);
+          if (i === 0) firstSpan = span;
+        }
+
+        parallax.appendChild(scroller);
+        container.appendChild(parallax);
+
+        const state = {
+          parallax,
+          scroller,
+          firstSpan,
+          copyWidth: 0,
+          baseX: 0,
+          baseVelocity: cfg.baseVelocity,
+          directionFactor: 1,
+          pace: 1,
+          fling: 0,
+          skewX: 0,
+          scaleY: 1,
+          drag: { active: false, pointerId: -1, lastX: 0, lastTime: 0, velocity: 0 }
+        };
+
+        const ro = new ResizeObserver(() => {
+          state.copyWidth = firstSpan.getBoundingClientRect().width;
+        });
+        ro.observe(firstSpan);
+
+        parallax.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          state.drag.active = true;
+          state.drag.pointerId = e.pointerId;
+          state.drag.lastX = e.clientX;
+          state.drag.lastTime = e.timeStamp;
+          state.drag.velocity = 0;
+          state.fling = 0;
+          parallax.setPointerCapture?.(e.pointerId);
+          parallax.style.cursor = 'grabbing';
+        });
+
+        parallax.addEventListener('pointermove', (e) => {
+          if (!state.drag.active || e.pointerId !== state.drag.pointerId) return;
+          const dx = e.clientX - state.drag.lastX;
+          const dt = Math.max(e.timeStamp - state.drag.lastTime, 1);
+          state.drag.lastX = e.clientX;
+          state.drag.lastTime = e.timeStamp;
+          state.baseX += dx;
+          state.drag.velocity += ((dx / dt) * 1000 - state.drag.velocity) * (1 - Math.exp(-dt / 50));
+        });
+
+        const endDrag = (e) => {
+          if (!state.drag.active || e.pointerId !== state.drag.pointerId) return;
+          state.drag.active = false;
+          const resting = e.timeStamp - state.drag.lastTime > 90;
+          state.fling = resting ? 0 : Math.max(-5000, Math.min(5000, state.drag.velocity));
+          state.drag.velocity = 0;
+          if (parallax.hasPointerCapture?.(e.pointerId)) parallax.releasePointerCapture(e.pointerId);
+          parallax.style.cursor = 'grab';
+        };
+
+        parallax.addEventListener('pointerup', endDrag);
+        parallax.addEventListener('pointercancel', endDrag);
+        return state;
+      });
+
+      function wrap(min, max, v) {
+        const range = max - min;
+        return ((((v - min) % range) + range) % range) + min;
+      }
+
+      let inView = true;
+      const svObserver = new IntersectionObserver((entries) => {
+        inView = entries[0]?.isIntersecting ?? true;
+      }, { threshold: 0 });
+      svObserver.observe(band);
+
+      let lastFrame = performance.now();
+      function frame(now) {
+        requestAnimationFrame(frame);
+        const delta = Math.min(64, Math.max(1, now - lastFrame));
+        lastFrame = now;
+        if (reduceMotion || !inView) return;
+
+        // Decay rawScrollVel when not scrolling
+        if (now - lastScrollT > 60) rawScrollVel *= Math.exp(-delta / 120);
+        smoothScrollVel += (rawScrollVel - smoothScrollVel) * (1 - Math.exp(-delta / 100));
+        const velFactor = (smoothScrollVel / 1000) * 5;
+
+        for (const r of rows) {
+          const seconds = delta / 1000;
+          const targetPace = r.drag.active || hovered ? 0 : 1;
+          r.pace += (targetPace - r.pace) * (1 - Math.exp(-delta / 150));
+
+          if (velFactor < 0) r.directionFactor = -1;
+          else if (velFactor > 0) r.directionFactor = 1;
+
+          let moveBy = r.directionFactor * r.baseVelocity * seconds;
+          moveBy += r.directionFactor * moveBy * velFactor;
+          let travel = moveBy * r.pace;
+
+          if (!r.drag.active && r.fling !== 0) {
+            travel += r.fling * seconds;
+            r.fling *= Math.exp(-delta / 420);
+            if (Math.abs(r.fling) < 4) r.fling = 0;
+          }
+
+          r.baseX += travel;
+
+          const thrown = r.drag.active ? r.drag.velocity : r.fling;
+          const scrollSurge = Math.tanh(Math.abs(smoothScrollVel) / 1600) * r.pace;
+          const throwSurge = Math.tanh(Math.abs(thrown) / 2000);
+          const surge = Math.max(scrollSurge, throwSurge);
+          const heading = throwSurge > scrollSurge
+            ? Math.sign(thrown)
+            : Math.sign(travel) || r.directionFactor * Math.sign(r.baseVelocity);
+          const ease = 1 - Math.exp(-delta / 110);
+
+          r.skewX += (-heading * skewWithVelocity * surge - r.skewX) * ease;
+          r.scaleY += (1 + scaleWithVelocity * surge - r.scaleY) * ease;
+
+          const xPx = r.copyWidth > 0 ? wrap(-r.copyWidth, 0, r.baseX) : 0;
+          r.scroller.style.transform = `translate3d(${xPx.toFixed(2)}px, 0, 0) skewX(${r.skewX.toFixed(2)}deg) scaleY(${r.scaleY.toFixed(4)})`;
+        }
+      }
+      requestAnimationFrame(frame);
+    })();
+
+    // Lightweight Scroll Reveal for editorial sections
+    (function initScrollReveal() {
+      const targets = document.querySelectorAll('.reveal-on-scroll');
+      if (!targets.length) return;
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            io.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12 });
+      targets.forEach((el) => io.observe(el));
+    })();
+
+    // No Language Barriers: Pinned Scroll-Animated Phone Showcase
+    const langProfiles = [
+      {
+        badge: 'English',
+        eyebrow: 'OVERALL FLOOD LEVEL',
+        status: 'SAFE',
+        message: 'Water levels are normal so you can continue your work.',
+        dir: 'ltr',
+        subHtml: '<div class="flex items-center justify-between"><span class="text-light-muted dark:text-dark-muted">Roof: <strong class="font-mono text-light-ink dark:text-dark-ink">12.4 cm</strong></span><span class="text-light-muted dark:text-dark-muted">Land: <strong class="font-mono text-light-ink dark:text-dark-ink">18.2 cm</strong></span></div>',
+        tts: 'TTS Voice: en-US Ready',
+        counter: '01 / 03',
+        cardActive: 'border-2 border-blue-600 bg-blue-50/70 dark:bg-blue-950/30 shadow-sm',
+        accentBg: 'bg-blue-600',
+        accentText: 'text-blue-600 dark:text-blue-400',
+        phoneCard: 'rounded-2xl border-2 border-blue-500/60 p-5 sm:p-6 text-center bg-blue-50/50 dark:bg-blue-950/25 transition-colors duration-300',
+        stageBg: 'relative w-full max-w-lg rounded-[2.25rem] bg-gradient-to-br from-blue-600/15 via-light-paper-2 to-sky-500/15 dark:from-blue-600/20 dark:via-dark-paper-2 dark:to-sky-500/20 border border-light-border dark:border-dark-border p-6 sm:p-10 flex flex-col items-center transition-colors duration-500 overflow-hidden',
+        glowBg: 'pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full bg-blue-500/25 blur-3xl transition-colors duration-500'
+      },
+      {
+        badge: 'हिन्दी',
+        eyebrow: 'कुल बाढ़ स्तर',
+        status: 'सुरक्षित',
+        message: 'जल स्तर सामान्य है, आप अपना काम जारी रख सकते हैं।',
+        dir: 'ltr',
+        subHtml: '<div class="flex items-center justify-between"><span class="text-light-muted dark:text-dark-muted">छत: <strong class="font-mono text-light-ink dark:text-dark-ink">12.4 cm</strong></span><span class="text-light-muted dark:text-dark-muted">ज़मीन: <strong class="font-mono text-light-ink dark:text-dark-ink">18.2 cm</strong></span></div>',
+        tts: 'TTS आवाज़: hi-IN तैयार',
+        counter: '02 / 03',
+        cardActive: 'border-2 border-amber-600 bg-amber-50/70 dark:bg-amber-950/30 shadow-sm',
+        accentBg: 'bg-amber-600',
+        accentText: 'text-amber-600 dark:text-amber-400',
+        phoneCard: 'rounded-2xl border-2 border-amber-500/60 p-5 sm:p-6 text-center bg-amber-50/50 dark:bg-amber-950/25 transition-colors duration-300',
+        stageBg: 'relative w-full max-w-lg rounded-[2.25rem] bg-gradient-to-br from-amber-500/15 via-light-paper-2 to-orange-500/15 dark:from-amber-500/20 dark:via-dark-paper-2 dark:to-orange-500/20 border border-light-border dark:border-dark-border p-6 sm:p-10 flex flex-col items-center transition-colors duration-500 overflow-hidden',
+        glowBg: 'pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full bg-amber-500/25 blur-3xl transition-colors duration-500'
+      },
+      {
+        badge: 'বাংলা',
+        eyebrow: 'সামগ্রিক বন্যার স্তর',
+        status: 'নিরাপদ',
+        message: 'জলের স্তর স্বাভাবিক আছে, আপনি আপনার কাজ চালিয়ে যেতে পারেন।',
+        dir: 'ltr',
+        subHtml: '<div class="flex items-center justify-between"><span class="text-light-muted dark:text-dark-muted">ছাদ: <strong class="font-mono text-light-ink dark:text-dark-ink">12.4 cm</strong></span><span class="text-light-muted dark:text-dark-muted">মাটি: <strong class="font-mono text-light-ink dark:text-dark-ink">18.2 cm</strong></span></div>',
+        tts: 'TTS ভয়েস: bn-IN প্রস্তুত',
+        counter: '03 / 03',
+        cardActive: 'border-2 border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/30 shadow-sm',
+        accentBg: 'bg-emerald-600',
+        accentText: 'text-emerald-600 dark:text-emerald-400',
+        phoneCard: 'rounded-2xl border-2 border-emerald-500/60 p-5 sm:p-6 text-center bg-emerald-50/50 dark:bg-emerald-950/25 transition-colors duration-300',
+        stageBg: 'relative w-full max-w-lg rounded-[2.25rem] bg-gradient-to-br from-emerald-600/15 via-light-paper-2 to-teal-500/15 dark:from-emerald-600/20 dark:via-dark-paper-2 dark:to-teal-500/20 border border-light-border dark:border-dark-border p-6 sm:p-10 flex flex-col items-center transition-colors duration-500 overflow-hidden',
+        glowBg: 'pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full bg-emerald-500/25 blur-3xl transition-colors duration-500'
+      }
+    ];
+
+    let activeLangIdx = 0;
+    let langAnimTimer = null;
+
+    function selectLanguage(idx) {
+      if (idx < 0 || idx >= langProfiles.length) return;
+      const d = langProfiles[idx];
+      const cards = document.querySelectorAll('.lang-step-card');
+      const inactiveCls = 'lang-step-card text-left rounded-2xl border border-light-border dark:border-dark-border bg-light-card dark:bg-dark-card p-4';
+
+      cards.forEach((card, i) => {
+        card.className = i === idx
+          ? 'lang-step-card text-left rounded-2xl p-4 ' + d.cardActive
+          : inactiveCls;
+      });
+
+      const dots = document.querySelectorAll('.lang-dot');
+      dots.forEach((dot, i) => {
+        dot.className = i === idx
+          ? `lang-dot w-6 h-1.5 rounded-full ${d.accentBg} transition-all duration-300`
+          : 'lang-dot w-1.5 h-1.5 rounded-full bg-light-border dark:bg-dark-border transition-all duration-300';
+      });
+
+      const progressBar = document.getElementById('lang-scroll-progress');
+      if (progressBar) {
+        progressBar.className = `h-full rounded-full ${d.accentBg} transition-all duration-200`;
+      }
+
+      if (idx === activeLangIdx && document.getElementById('lang-phone-badge')?.textContent === d.badge) return;
+      activeLangIdx = idx;
+
+      const screen = document.getElementById('lang-phone-screen');
+      if (!screen) return;
+
+      screen.style.opacity = '0';
+      screen.style.transform = 'translateY(12px) scale(0.98)';
+      clearTimeout(langAnimTimer);
+      langAnimTimer = setTimeout(() => {
+        const badge = document.getElementById('lang-phone-badge');
+        const iconBox = document.getElementById('lang-phone-icon-box');
+        const phoneCard = document.getElementById('lang-phone-card');
+        const stageBg = document.getElementById('lang-phone-stage-bg');
+        const glow = document.getElementById('lang-phone-glow');
+        const ttsIcon = document.getElementById('lang-phone-tts-icon');
+
+        if (badge) {
+          badge.textContent = d.badge;
+          badge.className = `px-3 py-1 rounded-full ${d.accentBg} text-white text-micro transition-colors duration-300`;
+        }
+        if (iconBox) iconBox.className = `w-8 h-8 rounded-lg ${d.accentBg} text-white flex items-center justify-center transition-colors duration-300`;
+        if (phoneCard) phoneCard.className = d.phoneCard;
+        if (stageBg) stageBg.className = d.stageBg;
+        if (glow) glow.className = d.glowBg;
+        if (ttsIcon) ttsIcon.className = `material-symbols-rounded text-title-lg ${d.accentText} shrink-0 transition-colors duration-300`;
+
+        document.getElementById('lang-phone-eyebrow').textContent = d.eyebrow;
+        document.getElementById('lang-phone-status').textContent = d.status;
+        const msgEl = document.getElementById('lang-phone-message');
+        msgEl.textContent = d.message;
+        msgEl.setAttribute('dir', d.dir);
+        document.getElementById('lang-phone-sublist').innerHTML = d.subHtml;
+        document.getElementById('lang-phone-tts').textContent = d.tts;
+        document.getElementById('lang-phone-counter').textContent = d.counter;
+
+        screen.style.opacity = '1';
+        screen.style.transform = 'translateY(0) scale(1)';
+      }, 140);
+    }
+
+    function jumpToLanguage(idx) {
+      selectLanguage(idx);
+      const track = document.getElementById('lang-scroll-track');
+      if (!track || window.innerWidth < 1024) return;
+      const stageH = Math.max(window.innerHeight || 800, 680);
+      const scrollable = Math.max(1, track.offsetHeight - stageH);
+      const targetProgress = idx / (langProfiles.length - 1);
+      const trackTop = track.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: trackTop + scrollable * targetProgress, behavior: 'smooth' });
+    }
+
+    (function initLanguageShowcase() {
+      const track = document.getElementById('lang-scroll-track');
+      const stage = document.getElementById('lang-scroll-stage');
+      const progressBar = document.getElementById('lang-scroll-progress');
+      if (!track || !stage) return;
+
+      function measureTrack() {
+        if (window.innerWidth >= 1024) {
+          const stageH = Math.max(window.innerHeight || 800, 680);
+          track.style.height = `${stageH * 2.2}px`;
+        } else {
+          track.style.height = 'auto';
+        }
+      }
+
+      let ticking = false;
+      function syncOnScroll() {
+        ticking = false;
+        if (window.innerWidth < 1024) return;
+        const stageH = Math.max(window.innerHeight || 800, 680);
+        const scrollable = Math.max(1, track.offsetHeight - stageH);
+        const top = track.getBoundingClientRect().top;
+        const p = Math.max(0, Math.min(1, -top / scrollable));
+
+        if (progressBar) {
+          progressBar.style.width = `${Math.max(10, p * 100).toFixed(1)}%`;
+        }
+
+        const idx = Math.min(langProfiles.length - 1, Math.floor(p * langProfiles.length * 0.999));
+        if (idx !== activeLangIdx) selectLanguage(idx);
+      }
+
+      measureTrack();
+      syncOnScroll();
+
+      window.addEventListener('resize', measureTrack);
+      window.addEventListener('scroll', () => {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(syncOnScroll);
+        }
+      }, { passive: true });
+    })();
+
+    // / The Difference [001]: Scroll-triggered Race & Counter Animation
+    function replayDifferenceRace() {
+      const manualBar = document.getElementById('diff-manual-bar');
+      const fgBar = document.getElementById('diff-fg-bar');
+      const manualCount = document.getElementById('diff-manual-count');
+      const fgCount = document.getElementById('diff-fg-count');
+      if (!manualBar || !fgBar || !manualCount || !fgCount) return;
+
+      manualBar.style.transition = 'none';
+      fgBar.style.transition = 'none';
+      manualBar.style.width = '0%';
+      fgBar.style.width = '0px';
+      manualCount.textContent = '0 min';
+      fgCount.textContent = '0 sec';
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          manualBar.style.transition = 'width 1400ms cubic-bezier(0.22, 1, 0.36, 1)';
+          fgBar.style.transition = 'width 420ms cubic-bezier(0.22, 1, 0.36, 1)';
+          manualBar.style.width = '100%';
+          fgBar.style.width = '32px';
+
+          const start = performance.now();
+          function step(now) {
+            const elapsed = now - start;
+            const mProg = Math.min(1, elapsed / 1400);
+            const fProg = Math.min(1, elapsed / 420);
+            manualCount.textContent = Math.round(mProg * 45) + ' min';
+            fgCount.textContent = Math.round(fProg * 2) + ' sec';
+            if (mProg < 1) requestAnimationFrame(step);
+          }
+          requestAnimationFrame(step);
+        });
+      });
+    }
+
+    function pulseObjectionCard(el) {
+      el.classList.add('border-sky-accent', 'ring-2', 'ring-sky-accent/30');
+      setTimeout(() => {
+        el.classList.remove('border-sky-accent', 'ring-2', 'ring-sky-accent/30');
+      }, 650);
+    }
+
+    (function initDifferenceAnimation() {
+      const section = document.getElementById('difference');
+      if (!section) return;
+      let played = false;
+      const io = new IntersectionObserver((entries) => {
+        if (entries[0]?.isIntersecting && !played) {
+          played = true;
+          replayDifferenceRace();
+          io.disconnect();
+        }
+      }, { threshold: 0.25 });
+      io.observe(section);
+    })();
+  </script>
+
+
+</body></html>
